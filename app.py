@@ -12,6 +12,7 @@ from datetime import date, datetime, timezone
 
 import streamlit as st
 
+from stock_grader.charts import metric_chart
 from stock_grader.ai_prompt import comparison_prompt, fcf_margin, format_percent, revenue_growth, single_prompt
 from stock_grader.grading import Answer, GradeResult, QuestionResult, grade
 from stock_grader.models import CompanyMatch, FinancialData
@@ -153,6 +154,9 @@ h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; fo
 .sg-cmp-cell .nw {white-space:nowrap;}
 .sg-cmp-value {font-size:1rem; font-variant-numeric:tabular-nums;}
 .sg-section {font-size:.72rem; letter-spacing:.22em; text-transform:uppercase; opacity:.6; margin:1.25rem .25rem .5rem;}
+.sg-chart-title {font-weight:500; font-size:.9rem; margin:.25rem 0 -.25rem;}
+.sg-chart-title span {display:inline-block; width:.6rem; height:.6rem; border-radius:2px; margin-right:.45rem;
+                      background:var(--sg-swatch); vertical-align:middle;}
 .sg-card {display:flex; align-items:center; justify-content:space-between; gap:1rem; background:var(--sg-card);
           border:1px solid var(--sg-line); border-radius:1rem; padding:.95rem 1.1rem; margin:1rem 0 .75rem;}
 .sg-muted {font-size:.85rem; opacity:.65; margin:1rem 0 .75rem;}
@@ -319,6 +323,41 @@ def question_html(q: QuestionResult, data: FinancialData) -> str:
 def render_questions(result: GradeResult, data: FinancialData) -> None:
     items = "".join(question_html(q, data) for q in result.questions)
     st.markdown(f"<div class='sg-list'>{items}</div><div class='sg-hint'>{HINT}</div>", unsafe_allow_html=True)
+
+
+def _currency_symbol(data: FinancialData) -> str | None:
+    return CURRENCY_SYMBOLS.get(data.currency or "", data.currency)
+
+
+def render_metric_chart(data: FinancialData, series: str, title: str, theme: str, heading: str | None = None) -> None:
+    from stock_grader.charts import SERIES_COLORS
+
+    metric = data.revenue if series == "revenue" else data.free_cash_flow
+    chart = metric_chart(metric, series, title, _currency_symbol(data), theme)
+    st.markdown(
+        f"<div class='sg-chart-title' style='--sg-swatch:{SERIES_COLORS[theme][series]}'>"
+        f"<span></span>{html.escape(heading or title)}</div>",
+        unsafe_allow_html=True,
+    )
+    if chart is None:
+        st.caption("Aucune donnée annuelle disponible.")
+    else:
+        st.altair_chart(chart, theme=None, use_container_width=True)
+
+
+def render_evolution(data: FinancialData, theme: str) -> None:
+    """Chiffre d'affaires et Free Cash Flow par exercice, puis TTM (barre en teinte atténuée)."""
+    st.markdown("<div class='sg-section'>Évolution</div>", unsafe_allow_html=True)
+    revenue_col, fcf_col = st.columns(2)
+    with revenue_col:
+        render_metric_chart(data, "revenue", "Chiffre d'affaires", theme)
+    with fcf_col:
+        render_metric_chart(data, "fcf", "Free Cash Flow", theme)
+    st.markdown(
+        "<div class='sg-hint'>Une barre par exercice annuel ; la dernière barre, plus claire, "
+        "correspond aux 12 derniers mois (TTM), qui recouvrent en partie le dernier exercice.</div>",
+        unsafe_allow_html=True,
+    )
 
 
 def render_earnings(data: FinancialData, today: date) -> None:
@@ -585,6 +624,7 @@ def render_result(current: str, theme: str = "light") -> None:
         st.caption("Nom de la société non communiqué par Yahoo Finance.")
     render_grade(result, theme)
     render_questions(result, data)
+    render_evolution(data, theme)
     render_earnings(data, date.today())
     render_compare_form()
     st.markdown("<div class='sg-section'>Aller plus loin</div>", unsafe_allow_html=True)
@@ -680,6 +720,19 @@ def render_comparison(first: str, second: str, theme: str = "light") -> None:
             "Les deux sociétés ne publient pas leurs comptes dans la même devise : "
             "comparez surtout les évolutions et les pourcentages."
         )
+
+    st.markdown("<div class='sg-section'>Évolution</div>", unsafe_allow_html=True)
+    for series, title in (("revenue", "Chiffre d'affaires"), ("fcf", "Free Cash Flow")):
+        cols = st.columns(2)
+        for col, (_, d) in zip(cols, pairs):
+            with col:
+                render_metric_chart(d, series, title, theme, heading=f"{d.ticker} · {title}")
+    st.markdown(
+        "<div class='sg-hint'>Chaque graphique a sa propre échelle : comparez les tendances "
+        "(hausse, baisse, passage au positif), pas la hauteur des barres d'une société à l'autre. "
+        "La dernière barre, en teinte atténuée, correspond aux 12 derniers mois (TTM).</div>",
+        unsafe_allow_html=True,
+    )
 
     detail_cols = st.columns(2)
     for col, (_, d) in zip(detail_cols, pairs):

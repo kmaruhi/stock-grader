@@ -394,3 +394,13 @@ def test_shared_comparison_link_and_new_search_leaves_comparison():
     at.button[0].click().run()
     assert at.subheader[0].value == "`EQ`"
     assert "compare" not in at.query_params
+
+
+def test_evolution_charts_for_one_stock_and_for_a_comparison():
+    at = run("AAPL")
+    assert len(at.get("vega_lite_chart")) == 2  # chiffre d'affaires + Free Cash Flow
+    assert "Évolution" in all_markdown(at)
+    at.text_input[1].input("GAP")
+    next(b for b in at.button if b.label == "Comparer").click().run()
+    assert len(at.get("vega_lite_chart")) == 4  # 2 indicateurs × 2 sociétés
+    assert "Chaque graphique a sa propre échelle" in all_markdown(at)
