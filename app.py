@@ -12,11 +12,13 @@ from datetime import date, datetime, timezone
 
 import streamlit as st
 
+from stock_grader.ai_prompt import comparison_prompt, fcf_margin, format_percent, revenue_growth, single_prompt
 from stock_grader.grading import Answer, GradeResult, QuestionResult, grade
 from stock_grader.models import CompanyMatch, FinancialData
 from stock_grader.report import (
     SHORT_TITLES,
     compared_periods,
+    criteria_text,
     describe_earnings,
     format_amount,
     grade_title,
@@ -134,6 +136,23 @@ h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; fo
 .sg-notes div + div {margin-top:.25rem;}
 .sg-hint {font-size:.78rem; font-weight:300; opacity:.65; margin:.6rem .25rem 0;}
 .sg-hint b {font-weight:500;}
+/* Comparaison de deux actions */
+.sg-cmp-head {display:grid; grid-template-columns:1fr 1fr; gap:.75rem; margin:.5rem 0 1rem;}
+.sg-cmp-card {border:1px solid var(--sg-line); border-radius:1rem; background:var(--sg-card);
+              padding:1rem .75rem; text-align:center; display:flex; flex-direction:column; align-items:center; gap:.35rem;}
+.sg-ring.small {width:3.6rem; height:3.6rem; font-size:2.2rem;}
+.sg-cmp-name {font-family:'Cormorant Garamond',serif; font-size:1.2rem; font-weight:500; line-height:1.15;}
+.sg-cmp-tick {font-size:.72rem; letter-spacing:.14em; border:1px solid var(--sg-line-strong);
+              border-radius:999px; padding:.1rem .6rem;}
+.sg-cmp-crit {font-size:.8rem; opacity:.7;}
+.sg-cmp-row {padding:.8rem 1rem;}
+.sg-cmp-row + .sg-cmp-row {border-top:1px solid var(--sg-line);}
+.sg-cmp-cells {display:grid; grid-template-columns:1fr 1fr; gap:.75rem; margin-top:.35rem;}
+.sg-cmp-cell {display:flex; align-items:center; gap:.5rem; font-size:.85rem; font-variant-numeric:tabular-nums;}
+.sg-cmp-cell .sg-mark {flex:0 0 auto; width:1.4rem; height:1.4rem; font-size:.75rem;}
+.sg-cmp-cell .nw {white-space:nowrap;}
+.sg-cmp-value {font-size:1rem; font-variant-numeric:tabular-nums;}
+.sg-section {font-size:.72rem; letter-spacing:.22em; text-transform:uppercase; opacity:.6; margin:1.25rem .25rem .5rem;}
 .sg-card {display:flex; align-items:center; justify-content:space-between; gap:1rem; background:var(--sg-card);
           border:1px solid var(--sg-line); border-radius:1rem; padding:.95rem 1.1rem; margin:1rem 0 .75rem;}
 .sg-muted {font-size:.85rem; opacity:.65; margin:1rem 0 .75rem;}
@@ -234,14 +253,6 @@ def choice_label(match: CompanyMatch) -> str:
 def _escape_md(text: str) -> str:
     """Échappe les caractères Markdown d'un nom de société (ex. « * » ou « _ »)."""
     return re.sub(r"([\\`*_{}\[\]<>()#+!|$~])", r"\\\1", text)
-
-
-def criteria_text(yes: int, answered: int) -> str:
-    if yes == 0:
-        return f"Aucun critère validé sur {answered}"
-    if yes == 1:
-        return f"1 critère validé sur {answered}"
-    return f"{yes} critères validés sur {answered}"
 
 
 def render_grade(result: GradeResult, theme: str = "light") -> None:
@@ -347,6 +358,7 @@ def _submit_search() -> None:
     query = st.session_state["ticker_input"].strip()
     st.session_state.pop("choices", None)
     st.session_state.pop("not_found", None)
+    _clear_comparison()
     if not query:
         st.query_params.pop("ticker", None)
         return
@@ -367,7 +379,84 @@ def _submit_search() -> None:
 
 def _choose(symbol: str) -> None:
     st.session_state.pop("choices", None)
+    _clear_comparison()
     _show_ticker(symbol)
+
+
+# --- Comparaison avec une deuxième action (?ticker=UBER&compare=LYFT) ---
+
+def _clear_comparison() -> None:
+    st.query_params.pop("compare", None)
+    st.session_state["compare_input"] = ""
+    for key in ("compare_choices", "compare_message"):
+        st.session_state.pop(key, None)
+
+
+def _show_comparison(ticker: str) -> None:
+    st.session_state.pop("compare_choices", None)
+    st.session_state.pop("compare_message", None)
+    if ticker == st.query_params.get("ticker", ""):
+        st.session_state["compare_message"] = "Choisissez une autre action que celle déjà affichée."
+        return
+    st.session_state["compare_input"] = ticker
+    st.query_params["compare"] = ticker
+
+
+def _submit_compare() -> None:
+    query = st.session_state.get("compare_input", "").strip()
+    st.session_state.pop("compare_choices", None)
+    st.session_state.pop("compare_message", None)
+    if not query:
+        st.query_params.pop("compare", None)
+        return
+    try:
+        matches = search_companies(query)
+    except DataSourceError:
+        matches = []
+    ticker, choices = resolve_search(query, matches)
+    if ticker:
+        _show_comparison(ticker)
+    elif choices:
+        st.session_state["compare_choices"] = (query, choices)
+    else:
+        st.session_state["compare_message"] = f"Aucune société trouvée pour « {query} »."
+
+
+def _view_alone(ticker: str) -> None:
+    _clear_comparison()
+    _show_ticker(ticker)
+
+
+def render_compare_form() -> None:
+    st.markdown("<div class='sg-section'>Comparer</div>", unsafe_allow_html=True)
+    with st.form("comparer"):
+        st.text_input(
+            "Comparer avec une autre action du même secteur",
+            key="compare_input",
+            placeholder="ex. Lyft pour Uber, AMD pour Nvidia",
+        )
+        st.form_submit_button("Comparer", on_click=_submit_compare)
+    if st.session_state.get("compare_choices"):
+        render_choices(*st.session_state["compare_choices"], on_choose=_show_comparison, key_prefix="comparer")
+    elif st.session_state.get("compare_message"):
+        st.warning(st.session_state["compare_message"])
+
+
+def render_ai_helper(prompt: str) -> None:
+    """Consigne prête à copier dans un assistant IA gratuit : aucune IA n'est appelée par le site."""
+    with st.expander("Préparer une analyse IA (gratuit)"):
+        st.markdown(
+            "1. Copiez le texte ci-dessous (icône de copie en haut à droite du cadre).\n"
+            "2. Collez-le dans un assistant IA gratuit, puis envoyez."
+        )
+        st.code(prompt, language=None, wrap_lines=True)
+        claude_col, chatgpt_col = st.columns(2)
+        claude_col.link_button("Ouvrir Claude.ai", "https://claude.ai/new", use_container_width=True)
+        chatgpt_col.link_button("Ouvrir ChatGPT", "https://chatgpt.com/", use_container_width=True)
+        st.caption(
+            "L'IA peut se tromper : vérifiez ses affirmations avec les chiffres affichés ici. "
+            "Ce n'est pas un conseil en investissement."
+        )
 
 
 LEAD = (
@@ -403,13 +492,13 @@ def render_intro(compact: bool) -> None:
     st.markdown(f"<div class='sg-disclaimer'>{lines_html(DISCLAIMER)}</div>", unsafe_allow_html=True)
 
 
-def render_choices(query: str, choices: list[CompanyMatch]) -> None:
+def render_choices(query: str, choices: list[CompanyMatch], on_choose=None, key_prefix: str = "choix") -> None:
     st.markdown(f"**Plusieurs sociétés correspondent à « {_escape_md(query)} »** : choisissez-en une.")
     for match in choices:
         st.button(
             choice_label(match),
-            key=f"choix_{match.symbol}",
-            on_click=_choose,
+            key=f"{key_prefix}_{match.symbol}",
+            on_click=on_choose or _choose,
             args=(match.symbol,),
             use_container_width=True,
         )
@@ -438,6 +527,8 @@ def main() -> None:
     # saisie (il fallait alors chercher deux fois).
     if "ticker_input" not in st.session_state:
         st.session_state["ticker_input"] = current
+    if "compare_input" not in st.session_state:
+        st.session_state["compare_input"] = st.query_params.get("compare", "")
     with st.form("recherche"):
         st.text_input("Société ou symbole", key="ticker_input", placeholder="ex. Netflix, LVMH, AAPL, MC.PA")
         st.form_submit_button("Noter", type="primary", on_click=_submit_search)
@@ -454,6 +545,8 @@ def main() -> None:
             "Saisissez le nom d'une société (ex. Netflix) ou son symbole Yahoo Finance "
             "(ex. NFLX ; suffixe .PA pour Paris, .DE pour Francfort, etc.)."
         )
+    elif st.query_params.get("compare", ""):
+        render_comparison(current, st.query_params["compare"], theme)
     else:
         render_result(current, theme)
     if showing:
@@ -466,18 +559,24 @@ def _page_icon() -> str:
     return str(path) if path.exists() else "📈"
 
 
-def render_result(current: str, theme: str = "light") -> None:
-    if not TICKER_PATTERN.fullmatch(current):
-        st.error(f"« {current} » n'est pas un ticker valide (lettres, chiffres et . - ^ = uniquement).")
-        return
-
-    with st.spinner(f"Récupération des données de {current}…"):
+def load(ticker: str) -> tuple[FinancialData, datetime] | None:
+    """Données d'une action, ou None (le message d'erreur est alors affiché)."""
+    if not TICKER_PATTERN.fullmatch(ticker):
+        st.error(f"« {ticker} » n'est pas un ticker valide (lettres, chiffres et . - ^ = uniquement).")
+        return None
+    with st.spinner(f"Récupération des données de {ticker}…"):
         try:
-            data, fetched_at = fetch_data(current)
+            return fetch_data(ticker)
         except DataSourceError as exc:
             st.error(f"Erreur : {exc}")
-            return
+            return None
 
+
+def render_result(current: str, theme: str = "light") -> None:
+    loaded = load(current)
+    if loaded is None:
+        return
+    data, fetched_at = loaded
     result = grade(data)
     if data.company_name:
         st.subheader(f"{_escape_md(data.company_name)} `{data.ticker}`")
@@ -487,6 +586,9 @@ def render_result(current: str, theme: str = "light") -> None:
     render_grade(result, theme)
     render_questions(result, data)
     render_earnings(data, date.today())
+    render_compare_form()
+    st.markdown("<div class='sg-section'>Aller plus loin</div>", unsafe_allow_html=True)
+    render_ai_helper(single_prompt(result, data, date.today()))
 
     if result.incomplete:
         # Un résultat incomplet peut venir d'une erreur passagère de Yahoo (masquée par
@@ -505,6 +607,99 @@ def render_result(current: str, theme: str = "light") -> None:
     if button_col.button("Actualiser", help="Ignorer le cache et interroger de nouveau Yahoo Finance"):
         fetch_data.clear(current)
         st.rerun()
+
+
+def _cmp_card(result: GradeResult, data: FinancialData, theme: str) -> str:
+    color = GRADE_COLORS[theme].get(result.letter, GRADE_COLORS[theme][None])
+    letter = result.letter or "?"
+    name = html.escape(data.company_name or data.ticker)
+    return (
+        f"<div class='sg-cmp-card' style='--sg-grade:{color}'>"
+        f"<div class='sg-ring small' aria-label='Note {letter}'>{letter}</div>"
+        f"<div class='sg-cmp-name'>{name}</div><div class='sg-cmp-tick'>{html.escape(data.ticker)}</div>"
+        f"<div class='sg-cmp-crit'>{criteria_text(result.yes_count, result.answered_count)}</div></div>"
+    )
+
+
+def _cmp_question_cell(q: QuestionResult, data: FinancialData) -> str:
+    if q.right.kind == "constant":
+        values = _amount(q.left.value, data.currency)
+    else:
+        values = f"{_amount(q.left.value, data.currency)} <span class='vs'>vs</span> {_amount(q.right.value, data.currency)}"
+    mark = f"<span class='sg-mark {ANSWER_CLASSES[q.answer]}' title='{ANSWER_LABELS[q.answer]}'>{ANSWER_ICONS[q.answer]}</span>"
+    return f"<div class='sg-cmp-cell'>{mark}<span>{values}</span></div>"
+
+
+def _cmp_row(title: str, cells: list[str]) -> str:
+    return (
+        f"<div class='sg-cmp-row'><div class='sg-title'>{html.escape(title)}</div>"
+        f"<div class='sg-cmp-cells'>{''.join(cells)}</div></div>"
+    )
+
+
+def render_comparison(first: str, second: str, theme: str = "light") -> None:
+    loaded = [load(first), load(second)]
+    if any(item is None for item in loaded):
+        render_compare_form()
+        return
+    pairs = [(grade(data), data) for data, _ in loaded]  # type: ignore[misc]
+    st.subheader("Comparaison")
+    st.markdown(
+        f"<div class='sg-cmp-head'>{''.join(_cmp_card(r, d, theme) for r, d in pairs)}</div>",
+        unsafe_allow_html=True,
+    )
+
+    rows = [
+        _cmp_row(SHORT_TITLES[n], [_cmp_question_cell(r.questions[n - 1], d) for r, d in pairs])
+        for n in range(1, 6)
+    ]
+    st.markdown(f"<div class='sg-list'>{''.join(rows)}</div>", unsafe_allow_html=True)
+
+    def value(text: str) -> str:
+        return f"<div class='sg-cmp-cell sg-cmp-value'>{text}</div>"
+
+    def ttm_amount(metric, d: FinancialData) -> str:
+        return _amount(metric.ttm.value if metric.ttm is not None else None, d.currency)
+
+    figures = [
+        _cmp_row("Chiffre d'affaires (12 derniers mois)", [value(ttm_amount(d.revenue, d)) for _, d in pairs]),
+        _cmp_row(
+            "Croissance du chiffre d'affaires depuis le plus ancien exercice",
+            [value(format_percent(revenue_growth(d), signed=True)) for _, d in pairs],
+        ),
+        _cmp_row("Free Cash Flow (12 derniers mois)", [value(ttm_amount(d.free_cash_flow, d)) for _, d in pairs]),
+        _cmp_row(
+            "Marge de Free Cash Flow (part du chiffre d'affaires transformée en trésorerie)",
+            [value(format_percent(fcf_margin(d))) for _, d in pairs],
+        ),
+    ]
+    st.markdown("<div class='sg-section'>Chiffres clés</div>", unsafe_allow_html=True)
+    st.markdown(f"<div class='sg-list'>{''.join(figures)}</div><div class='sg-hint'>{HINT}</div>", unsafe_allow_html=True)
+    if len({d.currency for _, d in pairs}) > 1:
+        st.caption(
+            "Les deux sociétés ne publient pas leurs comptes dans la même devise : "
+            "comparez surtout les évolutions et les pourcentages."
+        )
+
+    detail_cols = st.columns(2)
+    for col, (_, d) in zip(detail_cols, pairs):
+        col.button(
+            f"Voir le détail de {d.ticker}",
+            key=f"detail_{d.ticker}",
+            on_click=_view_alone,
+            args=(d.ticker,),
+            use_container_width=True,
+        )
+
+    render_compare_form()
+    st.markdown("<div class='sg-section'>Aller plus loin</div>", unsafe_allow_html=True)
+    render_ai_helper(comparison_prompt(pairs[0], pairs[1], date.today()))
+
+    fetched = min(fetched_at for _, fetched_at in loaded)  # type: ignore[misc]
+    st.caption(f"Données Yahoo Finance récupérées le {fetched:%d/%m/%Y à %H:%M} UTC.")
+    link = report_link(f"{first} / {second}")
+    if link:
+        st.markdown(f"Un résultat vous semble faux ? [Signaler un problème]({link})")
 
 
 main()

@@ -329,3 +329,68 @@ def test_intro_and_disclaimer_are_split_into_lines():
         "<span class='sg-line'>Outil pédagogique : cette note ne constitue pas un conseil en investissement.</span> "
         "<span class='sg-line'>Les données proviennent de Yahoo Finance" in md
     )
+
+
+def ai_prompt_text(at):
+    return at.expander[0].code[0].value
+
+
+def test_single_result_offers_comparison_and_free_ai_prompt():
+    at = run("AAPL")
+    assert at.text_input[1].label == "Comparer avec une autre action du même secteur"
+    assert at.expander[0].label == "Préparer une analyse IA (gratuit)"
+    prompt = ai_prompt_text(at)
+    assert "Apple Inc. (AAPL)" in prompt and "Note ORA SCORE : C — 3 critères validés sur 5" in prompt
+
+
+def test_compare_two_stocks_side_by_side():
+    at = run("AAPL")
+    at.text_input[1].input("GAP")
+    next(b for b in at.button if b.label == "Comparer").click().run()
+    assert not at.exception
+    assert at.query_params["compare"] in ("GAP", ["GAP"])
+    assert at.subheader[0].value == "Comparaison"
+    md = all_markdown(at)
+    assert "aria-label='Note C'" in md and "<div class='sg-cmp-tick'>AAPL</div>" in md
+    assert "<div class='sg-cmp-tick'>GAP</div>" in md
+    assert "Croissance du chiffre d&#x27;affaires" in md or "Croissance du chiffre d'affaires" in md
+    prompt = ai_prompt_text(at)
+    assert "Entreprise 1 : Apple Inc. (AAPL)" in prompt and "Entreprise 2 : GAP" in prompt
+    # Retour au détail d'une seule action.
+    next(b for b in at.button if b.label == "Voir le détail de GAP").click().run()
+    assert at.subheader[0].value == "`GAP`"
+    assert "compare" not in at.query_params
+
+
+def test_compare_with_itself_is_refused():
+    at = run("AAPL")
+    at.text_input[1].input("aapl")
+    next(b for b in at.button if b.label == "Comparer").click().run()
+    assert "Choisissez une autre action" in at.warning[0].value
+    assert "compare" not in at.query_params
+
+
+def test_compare_by_name_with_several_matches_offers_choices():
+    SAMPLES["MC.PA"] = replace(SAMPLES["AAPL"], ticker="MC.PA", company_name="LVMH")
+    try:
+        at = run("AAPL")
+        at.text_input[1].input("lvmh")
+        next(b for b in at.button if b.label == "Comparer").click().run()
+        next(b for b in at.button if b.key == "comparer_MC.PA").click().run()
+        assert not at.exception
+        assert at.query_params["compare"] in ("MC.PA", ["MC.PA"])
+        assert "<div class='sg-cmp-tick'>MC.PA</div>" in all_markdown(at)
+    finally:
+        del SAMPLES["MC.PA"]
+
+
+def test_shared_comparison_link_and_new_search_leaves_comparison():
+    at = AppTest.from_file(APP, default_timeout=30)
+    at.query_params["ticker"] = "AAPL"
+    at.query_params["compare"] = "GAP"
+    at.run()
+    assert at.subheader[0].value == "Comparaison"
+    at.text_input[0].input("EQ")
+    at.button[0].click().run()
+    assert at.subheader[0].value == "`EQ`"
+    assert "compare" not in at.query_params
