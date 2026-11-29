@@ -5,3 +5,6 @@ __pycache__/
 .pytest_cache/
 build/
 dist/
+
+# Clés secrètes : jamais dans le dépôt (public)
+.streamlit/secrets.toml

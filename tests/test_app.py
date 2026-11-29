@@ -316,3 +316,91 @@ def test_one_line_hint_under_questions():
     md = all_markdown(run("AAPL"))
     assert "<div class='sg-hint'><b>TTM</b> = les 12 derniers mois publiés" in md
     assert "<b>N/A</b> = donnée manquante chez Yahoo, non comptée comme Non." in md
+
+
+def test_intro_and_disclaimer_are_split_into_lines():
+    md = all_markdown(AppTest.from_file(APP).run())
+    assert (
+        "<span class='sg-line'>La santé financière d’une entreprise notée de A à F,</span> "
+        "<span class='sg-line'>à partir de 5 questions sur son chiffre d’affaires et son Free Cash Flow.</span> "
+        "<span class='sg-line'>Données Yahoo Finance.</span>" in md
+    )
+    assert (
+        "<span class='sg-line'>Outil pédagogique : cette note ne constitue pas un conseil en investissement.</span> "
+        "<span class='sg-line'>Les données proviennent de Yahoo Finance" in md
+    )
+
+
+def ai_prompt_text(at):
+    return at.expander[0].code[0].value
+
+
+def test_single_result_offers_comparison_and_free_ai_prompt():
+    at = run("AAPL")
+    assert at.text_input[1].label == "Comparer avec une autre action du même secteur"
+    assert at.expander[0].label == "Préparer une analyse IA (gratuit)"
+    prompt = ai_prompt_text(at)
+    assert "Apple Inc. (AAPL)" in prompt and "Note ORA SCORE : C — 3 critères validés sur 5" in prompt
+
+
+def test_compare_two_stocks_side_by_side():
+    at = run("AAPL")
+    at.text_input[1].input("GAP")
+    next(b for b in at.button if b.label == "Comparer").click().run()
+    assert not at.exception
+    assert at.query_params["compare"] in ("GAP", ["GAP"])
+    assert at.subheader[0].value == "Comparaison"
+    md = all_markdown(at)
+    assert "aria-label='Note C'" in md and "<div class='sg-cmp-tick'>AAPL</div>" in md
+    assert "<div class='sg-cmp-tick'>GAP</div>" in md
+    assert "Croissance du chiffre d&#x27;affaires" in md or "Croissance du chiffre d'affaires" in md
+    prompt = ai_prompt_text(at)
+    assert "Entreprise 1 : Apple Inc. (AAPL)" in prompt and "Entreprise 2 : GAP" in prompt
+    # Retour au détail d'une seule action.
+    next(b for b in at.button if b.label == "Voir le détail de GAP").click().run()
+    assert at.subheader[0].value == "`GAP`"
+    assert "compare" not in at.query_params
+
+
+def test_compare_with_itself_is_refused():
+    at = run("AAPL")
+    at.text_input[1].input("aapl")
+    next(b for b in at.button if b.label == "Comparer").click().run()
+    assert "Choisissez une autre action" in at.warning[0].value
+    assert "compare" not in at.query_params
+
+
+def test_compare_by_name_with_several_matches_offers_choices():
+    SAMPLES["MC.PA"] = replace(SAMPLES["AAPL"], ticker="MC.PA", company_name="LVMH")
+    try:
+        at = run("AAPL")
+        at.text_input[1].input("lvmh")
+        next(b for b in at.button if b.label == "Comparer").click().run()
+        next(b for b in at.button if b.key == "comparer_MC.PA").click().run()
+        assert not at.exception
+        assert at.query_params["compare"] in ("MC.PA", ["MC.PA"])
+        assert "<div class='sg-cmp-tick'>MC.PA</div>" in all_markdown(at)
+    finally:
+        del SAMPLES["MC.PA"]
+
+
+def test_shared_comparison_link_and_new_search_leaves_comparison():
+    at = AppTest.from_file(APP, default_timeout=30)
+    at.query_params["ticker"] = "AAPL"
+    at.query_params["compare"] = "GAP"
+    at.run()
+    assert at.subheader[0].value == "Comparaison"
+    at.text_input[0].input("EQ")
+    at.button[0].click().run()
+    assert at.subheader[0].value == "`EQ`"
+    assert "compare" not in at.query_params
+
+
+def test_evolution_charts_for_one_stock_and_for_a_comparison():
+    at = run("AAPL")
+    assert len(at.get("vega_lite_chart")) == 2  # chiffre d'affaires + Free Cash Flow
+    assert "Évolution" in all_markdown(at)
+    at.text_input[1].input("GAP")
+    next(b for b in at.button if b.label == "Comparer").click().run()
+    assert len(at.get("vega_lite_chart")) == 4  # 2 indicateurs × 2 sociétés
+    assert "Chaque graphique a sa propre échelle" in all_markdown(at)

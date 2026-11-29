@@ -54,6 +54,14 @@ def describe_operand(op: Operand, currency: str | None) -> str:
     return f"{value} ({describe_period(op)})"
 
 
+def criteria_text(yes: int, answered: int) -> str:
+    if yes == 0:
+        return f"Aucun critère validé sur {answered}"
+    if yes == 1:
+        return f"1 critère validé sur {answered}"
+    return f"{yes} critères validés sur {answered}"
+
+
 def grade_title(result: GradeResult) -> str:
     if result.letter is None:
         return "Non évaluable (aucune donnée exploitable)"

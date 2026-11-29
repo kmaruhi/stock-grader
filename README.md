@@ -133,3 +133,12 @@ avec une source factice).
 Si Yahoo ne renvoie aucun tableau financier (ticker inconnu ou Yahoo injoignable),
 un message d'erreur s'affiche au lieu d'une note « Non évaluable ». De même si Yahoo limite
 le nombre de requêtes (fréquent sur des serveurs partagés comme Streamlit Cloud).
+
+## Espace élèves « Mon journal »
+
+Onglet « Mon journal » : chaque élève autorisé se connecte avec Google (`st.login`) et tient
+son journal d'investissement (achats, ventes, suivi des plus-values, export Excel).
+Les journaux sont chiffrés dans une feuille Google ; la liste des élèves autorisés est un
+onglet de cette même feuille. Mise en place (clés Google, feuille, Secrets Streamlit) :
+voir [docs/journal-setup.md](docs/journal-setup.md). Sans ces Secrets, l'onglet indique
+simplement que l'espace est en cours de mise en place.
