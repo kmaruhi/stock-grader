@@ -12,6 +12,7 @@ from datetime import date, datetime, timezone
 
 import streamlit as st
 
+import journal_page
 from stock_grader.charts import metric_chart
 from stock_grader.ai_prompt import comparison_prompt, fcf_margin, format_percent, revenue_growth, single_prompt
 from stock_grader.grading import Answer, GradeResult, QuestionResult, grade
@@ -157,6 +158,10 @@ h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; fo
 .sg-chart-title {font-weight:500; font-size:.9rem; margin:.25rem 0 -.25rem;}
 .sg-chart-title span {display:inline-block; width:.6rem; height:.6rem; border-radius:2px; margin-right:.45rem;
                       background:var(--sg-swatch); vertical-align:middle;}
+/* Bascule « Noter une action / Mon journal » centrée sous le titre. */
+[data-testid="stElementContainer"]:has(> [data-testid="stButtonGroup"]),
+[data-testid="stElementContainer"]:has([data-testid="stButtonGroup"]) {display:flex; justify-content:center; width:100%;}
+[data-testid="stButtonGroup"] {width:auto !important;}
 .sg-card {display:flex; align-items:center; justify-content:space-between; gap:1rem; background:var(--sg-card);
           border:1px solid var(--sg-line); border-radius:1rem; padding:.95rem 1.1rem; margin:1rem 0 .75rem;}
 .sg-muted {font-size:.85rem; opacity:.65; margin:1rem 0 .75rem;}
@@ -342,7 +347,7 @@ def render_metric_chart(data: FinancialData, series: str, title: str, theme: str
     if chart is None:
         st.caption("Aucune donnée annuelle disponible.")
     else:
-        st.altair_chart(chart, theme=None, use_container_width=True)
+        st.altair_chart(chart, theme=None, width="stretch")
 
 
 def render_evolution(data: FinancialData, theme: str) -> None:
@@ -490,8 +495,8 @@ def render_ai_helper(prompt: str) -> None:
         )
         st.code(prompt, language=None, wrap_lines=True)
         claude_col, chatgpt_col = st.columns(2)
-        claude_col.link_button("Ouvrir Claude.ai", "https://claude.ai/new", use_container_width=True)
-        chatgpt_col.link_button("Ouvrir ChatGPT", "https://chatgpt.com/", use_container_width=True)
+        claude_col.link_button("Ouvrir Claude.ai", "https://claude.ai/new", width="stretch")
+        chatgpt_col.link_button("Ouvrir ChatGPT", "https://chatgpt.com/", width="stretch")
         st.caption(
             "L'IA peut se tromper : vérifiez ses affirmations avec les chiffres affichés ici. "
             "Ce n'est pas un conseil en investissement."
@@ -539,15 +544,59 @@ def render_choices(query: str, choices: list[CompanyMatch], on_choose=None, key_
             key=f"{key_prefix}_{match.symbol}",
             on_click=on_choose or _choose,
             args=(match.symbol,),
-            use_container_width=True,
+            width="stretch",
         )
     st.caption("La même société peut être cotée sur plusieurs bourses : la bourse est indiquée entre parenthèses.")
+
+
+NAV_GRADE = "Noter une action"
+NAV_JOURNAL = "Mon journal"
+
+
+def _on_nav() -> None:
+    if st.session_state.get("nav") == NAV_JOURNAL:
+        st.query_params["page"] = "journal"
+    else:
+        st.session_state["nav"] = NAV_GRADE
+        st.query_params.pop("page", None)
+
+
+def render_nav() -> str:
+    """Bascule entre la notation (publique) et le journal (élèves connectés)."""
+    if "nav" not in st.session_state:
+        st.session_state["nav"] = NAV_JOURNAL if st.query_params.get("page") == "journal" else NAV_GRADE
+    st.segmented_control(
+        "Rubrique", [NAV_GRADE, NAV_JOURNAL], key="nav", on_change=_on_nav, label_visibility="collapsed"
+    )
+    return st.session_state.get("nav") or NAV_GRADE
+
+
+def _resolve_query(query: str) -> tuple[str | None, list[CompanyMatch]]:
+    try:
+        matches = search_companies(query)
+    except DataSourceError:
+        matches = []
+    return resolve_search(query, matches)
+
+
+def _grade_of(symbol: str) -> tuple[str | None, str | None]:
+    try:
+        data, _ = fetch_data(symbol)
+    except DataSourceError:
+        return None, None
+    return grade(data).letter, data.company_name
 
 
 def main() -> None:
     st.set_page_config(page_title=f"{APP_NAME} · {BRAND}", page_icon=_page_icon(), layout="centered")
     theme = theme_type()
     st.markdown(CSS + theme_css(theme), unsafe_allow_html=True)
+
+    if st.query_params.get("page") == "journal":
+        render_header(theme, compact=True)
+        render_nav()
+        journal_page.render_journal_page(_resolve_query, _grade_of, render_choices)
+        return
 
     # Le ticker courant vit dans l'URL (?ticker=AAPL) : lien partageable, et le
     # résultat reste affiché lors des réexécutions (ex. bouton « Actualiser »).
@@ -558,6 +607,7 @@ def main() -> None:
     # sous le résultat pour que la note soit visible sans défiler (téléphone).
     showing = bool(current or choices or not_found)
     render_header(theme, compact=showing)
+    render_nav()
     if not showing:
         render_intro(compact=False)
 
@@ -741,7 +791,7 @@ def render_comparison(first: str, second: str, theme: str = "light") -> None:
             key=f"detail_{d.ticker}",
             on_click=_view_alone,
             args=(d.ticker,),
-            use_container_width=True,
+            width="stretch",
         )
 
     render_compare_form()

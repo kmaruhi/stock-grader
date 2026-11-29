@@ -189,6 +189,31 @@ class YFinanceDataSource:
             next_earnings=self._next_earnings(t, info),
         )
 
+    def quote(self, ticker: str) -> tuple[float | None, str | None]:
+        """Dernier cours et devise de cotation (ex. ONON : cours en USD, comptes en CHF)."""
+        symbol = ticker.strip().upper()
+        try:
+            t = self._ticker_factory(symbol)
+        except Exception as exc:
+            raise DataSourceError(f"Cours de {symbol} indisponible : {exc}") from exc
+        price = currency = None
+        try:
+            info = t.fast_info
+            price = _clean(info.get("lastPrice") if hasattr(info, "get") else info.last_price)
+            currency = (info.get("currency") if hasattr(info, "get") else info.currency) or None
+        except Exception:
+            pass
+        if price is None or currency is None:
+            try:
+                meta = t.history_metadata
+                price = price if price is not None else _clean(meta.get("regularMarketPrice"))
+                currency = currency or meta.get("currency") or None
+            except Exception:
+                pass
+        if price is None:
+            raise DataSourceError(f"Cours de {symbol} indisponible pour le moment.")
+        return price, currency
+
     @staticmethod
     def _frame(t: Any, attr: str, optional: bool = False) -> pd.DataFrame | None:
         try:
