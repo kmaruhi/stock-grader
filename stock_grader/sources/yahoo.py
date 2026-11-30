@@ -189,6 +189,22 @@ class YFinanceDataSource:
             next_earnings=self._next_earnings(t, info),
         )
 
+    def price_history(self, ticker: str, period: str = "1y") -> list[tuple[date, float]]:
+        """Cours de clôture quotidiens (date, cours), du plus ancien au plus récent."""
+        symbol = ticker.strip().upper()
+        try:
+            frame = self._ticker_factory(symbol).history(period=period, auto_adjust=False)
+        except Exception as exc:
+            raise DataSourceError(f"Historique de {symbol} indisponible : {exc}") from exc
+        if frame is None or frame.empty or "Close" not in frame:
+            return []
+        points = []
+        for label, value in frame["Close"].items():
+            day, price = _to_date(label), _clean(value)
+            if day is not None and price is not None:
+                points.append((day, price))
+        return points
+
     def quote(self, ticker: str) -> tuple[float | None, str | None]:
         """Dernier cours et devise de cotation (ex. ONON : cours en USD, comptes en CHF)."""
         symbol = ticker.strip().upper()

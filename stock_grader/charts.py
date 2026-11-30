@@ -99,3 +99,81 @@ def metric_chart(
         )
         .configure_axisX(grid=False)
     )
+
+
+# Niveaux d'une analyse : zone d'entrée (vert), objectifs (bronze), stop (rouge).
+LEVEL_COLORS = {
+    "light": {"price": "#3a2e2a", "entry": "#1c7346", "tp": "#a8823a", "stop": "#9b3f3f"},
+    "dark": {"price": "#ece6dc", "entry": "#4cb37d", "tp": "#e0bd73", "stop": "#e08a8a"},
+}
+
+
+def analysis_chart(
+    history: list, entry_zone: tuple[float, float] | None, targets: list, stop: float | None,
+    currency_symbol: str = "$", theme: str = "light",
+) -> alt.LayerChart | None:
+    """Cours sur un an avec la zone d'entrée, les objectifs TP et le stop de l'analyse."""
+    if not history:
+        return None
+    colors = LEVEL_COLORS[theme]
+    text = TEXT_COLORS[theme]
+    prices = pd.DataFrame(
+        {
+            "date": [pd.Timestamp(d) for d, _ in history],
+            "cours": [p for _, p in history],
+            "montant": [f"{p:,.2f}".replace(",", " ").replace(".", ",") + f" {currency_symbol}" for _, p in history],
+        }
+    )
+    levels = [(name, value, "tp") for name, value in targets] + ([("Stop", stop, "stop")] if stop else [])
+    values = list(prices["cours"]) + [v for _, v, _ in levels] + (list(entry_zone) if entry_zone else [])
+    low, high = min(values), max(values)
+    pad = (high - low) * 0.06 or high * 0.05
+    y_scale = alt.Scale(domain=[max(0, low - pad), high + pad], nice=False)
+    y_axis = alt.Axis(tickCount=5, labelExpr="replace(format(datum.value, '~r'), '.', ',')", title=currency_symbol)
+
+    layers = []
+    if entry_zone:
+        zone = pd.DataFrame({"bas": [entry_zone[0]], "haut": [entry_zone[1]]})
+        layers.append(
+            alt.Chart(zone).mark_rect(color=colors["entry"], opacity=0.16).encode(
+                y=alt.Y("bas:Q", scale=y_scale, axis=y_axis), y2="haut:Q"
+            )
+        )
+    line = alt.Chart(prices).mark_line(color=colors["price"], strokeWidth=2).encode(
+        x=alt.X("date:T", title=None, axis=alt.Axis(format="%b %y", labelAngle=0, tickCount=6)),
+        y=alt.Y("cours:Q", scale=y_scale, axis=y_axis),
+        tooltip=[alt.Tooltip("date:T", title="Date", format="%d/%m/%Y"), alt.Tooltip("montant:N", title="Cours")],
+    )
+    layers.append(line)
+    if levels:
+        frame = pd.DataFrame(
+            {
+                "niveau": [n for n, _, _ in levels],
+                "valeur": [v for _, v, _ in levels],
+                "type": [k for _, _, k in levels],
+                "texte": [f"{n} {v:,.2f}".replace(",", " ").replace(".", ",") for n, v, _ in levels],
+            }
+        )
+        color = alt.Color("type:N", scale=alt.Scale(domain=["tp", "stop"], range=[colors["tp"], colors["stop"]]), legend=None)
+        layers.append(
+            alt.Chart(frame).mark_rule(strokeDash=[4, 3], strokeWidth=1.5).encode(
+                y=alt.Y("valeur:Q", scale=y_scale), color=color,
+                tooltip=[alt.Tooltip("niveau:N", title="Niveau"), alt.Tooltip("texte:N", title="Valeur")],
+            )
+        )
+        layers.append(
+            alt.Chart(frame).mark_text(align="left", dx=4, dy=-6, fontSize=11).encode(
+                x=alt.value(0), y=alt.Y("valeur:Q", scale=y_scale), text="texte:N", color=color
+            )
+        )
+    return (
+        alt.layer(*layers)
+        .properties(height=240)
+        .configure(background="transparent", font="Jost")
+        .configure_view(stroke=None)
+        .configure_axis(
+            labelColor=text, titleColor=text, labelOpacity=0.75, titleOpacity=0.6, titleFontWeight="normal",
+            labelFontSize=11, titleFontSize=11, gridColor=GRID_COLORS[theme], domain=False, ticks=False,
+        )
+        .configure_axisX(grid=False)
+    )
