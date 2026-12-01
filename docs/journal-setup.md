@@ -43,7 +43,7 @@ Everything is free. Never put any of these keys in the GitHub repository: it is 
    **OAuth client ID**.
 2. Application type: **Web application**. Name: `ORA SCORE site`.
 3. Under **Authorized redirect URIs**, add exactly:
-   - `https://grading-actions.streamlit.app/oauth2callback`
+   - `https://ora-score.streamlit.app/oauth2callback`
 4. Click **Create**. Google shows a **Client ID** and a **Client secret**. Keep this
    window open; you'll paste both in Step 8.
 
