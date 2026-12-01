@@ -42,6 +42,7 @@ SAMPLES = {
 
 
 CALLS = []
+LISTING = {}  # devise de cotation simulée (USD par défaut)
 SEARCHES = []
 
 # Résultats de recherche factices (la vraie recherche Yahoo n'est jamais appelée).
@@ -79,6 +80,7 @@ def fake_source(monkeypatch):
         return SEARCH_RESULTS.get(query.lower(), [])
 
     SEARCHES.clear()
+    monkeypatch.setattr(YFinanceDataSource, "quote", lambda self, ticker: (100.0, LISTING.get(ticker, "USD")))
     monkeypatch.setattr(YFinanceDataSource, "fetch", fetch)
     monkeypatch.setattr(YFinanceDataSource, "search", search)
     import streamlit as st
@@ -404,3 +406,21 @@ def test_evolution_charts_for_one_stock_and_for_a_comparison():
     next(b for b in at.button if b.label == "Comparer").click().run()
     assert len(at.get("vega_lite_chart")) == 4  # 2 indicateurs × 2 sociétés
     assert "Chaque graphique a sa propre échelle" in all_markdown(at)
+
+
+def test_each_question_explains_why_it_matters():
+    md = all_markdown(run("AAPL"))
+    assert md.count("<summary>Pourquoi ?</summary>") == 5
+    assert "sans emprunter ni créer de nouvelles actions" in md
+
+
+def test_currency_note_when_accounts_and_listing_differ():
+    assert "francs suisses" not in all_markdown(run("AAPL"))
+    SAMPLES["ONON"] = replace(SAMPLES["AAPL"], ticker="ONON", company_name="On Holding AG", currency="CHF")
+    LISTING["ONON"] = "USD"
+    try:
+        note = all_markdown(run("ONON"))
+        assert "Montants en francs suisses (CHF)" in note and "cote en dollars américains (USD)" in note
+    finally:
+        del SAMPLES["ONON"], LISTING["ONON"]
+

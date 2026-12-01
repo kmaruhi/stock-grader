@@ -16,6 +16,39 @@ SHORT_TITLES = {
     4: "Free Cash Flow en hausse (global)",
     5: "Free Cash Flow en hausse (récent)",
 }
+# Pourquoi chaque question compte (une phrase, pour les élèves).
+WHY = {
+    1: "Une entreprise qui vend plus qu'il y a quelques années gagne des clients ou augmente ses prix : "
+    "c'est le premier signe d'une activité qui se développe.",
+    2: "La croissance continue-t-elle aujourd'hui ? Une croissance passée qui s'arrête peut annoncer "
+    "un ralentissement.",
+    3: "Le Free Cash Flow est l'argent qui reste après avoir payé l'activité et les investissements. "
+    "Positif, il permet à l'entreprise de se financer seule, sans emprunter ni créer de nouvelles actions.",
+    4: "Une trésorerie qui augmente sur plusieurs années montre que l'entreprise transforme de mieux en mieux "
+    "ses ventes en argent réel.",
+    5: "Cette question vérifie que l'amélioration de la trésorerie se poursuit sur la période la plus récente.",
+}
+
+CURRENCY_NAMES = {
+    "USD": "dollars américains (USD)", "EUR": "euros (EUR)", "CHF": "francs suisses (CHF)",
+    "GBP": "livres sterling (GBP)", "JPY": "yens (JPY)", "CAD": "dollars canadiens (CAD)",
+    "CNY": "yuans (CNY)", "HKD": "dollars de Hong Kong (HKD)", "DKK": "couronnes danoises (DKK)",
+    "SEK": "couronnes suédoises (SEK)", "TWD": "dollars taïwanais (TWD)", "KRW": "wons (KRW)",
+}
+
+
+def currency_note(accounts: str | None, listing: str | None) -> str | None:
+    """Phrase d'explication quand les comptes et le cours ne sont pas dans la même devise."""
+    if not accounts or not listing or accounts == listing:
+        return None
+    return (
+        f"Montants en {CURRENCY_NAMES.get(accounts, accounts)} : la devise dans laquelle la société publie "
+        f"ses comptes (comme sur Yahoo Finance, onglet Financials). Son action, elle, cote en "
+        f"{CURRENCY_NAMES.get(listing, listing)}. Cela ne change pas la note : chaque question compare "
+        "des montants dans la même devise."
+    )
+
+
 _OLDEST_QUESTIONS = {1, 4}
 _LATEST_QUESTIONS = {2, 5}
 

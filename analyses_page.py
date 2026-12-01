@@ -13,6 +13,7 @@ from typing import Callable
 import streamlit as st
 
 import journal_page
+from parallel import prefetch
 from stock_grader.analyses import (
     Analysis,
     NotionClient,
@@ -204,5 +205,8 @@ def render_analyses_page(
     )
     if not shown:
         st.caption("Aucune analyse ne correspond à ces filtres.")
+    # Toutes les actions affichées sont chargées en même temps (sinon 2 à 4 s chacune, l'une après l'autre).
+    with st.spinner("Chargement des cours et des notes ORA SCORE…"):
+        prefetch(grade_of, journal_page.quote, history, tickers=[a.ticker for a in shown])
     for analysis in shown:
         render_card(analysis, grade_of, grade_colors, theme)

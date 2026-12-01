@@ -21,7 +21,9 @@ from stock_grader.models import CompanyMatch, FinancialData
 from stock_grader.report import (
     SHORT_TITLES,
     compared_periods,
+    WHY,
     criteria_text,
+    currency_note,
     describe_earnings,
     format_amount,
     grade_title,
@@ -137,6 +139,9 @@ h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; fo
 .sg-values .vs {opacity:.5; font-size:.8rem; padding:0 .15rem;}
 .sg-notes {padding:0 1.1rem .9rem 4.25rem; font-size:.78rem; font-weight:300; opacity:.75;}
 .sg-notes div + div {margin-top:.25rem;}
+.sg-why {padding:0 1.1rem .75rem 4.25rem; margin-top:-.45rem; font-size:.8rem; font-weight:300;}
+.sg-why summary {cursor:pointer; opacity:.65; font-size:.78rem; width:max-content;}
+.sg-why[open] summary {margin-bottom:.2rem;}
 .sg-hint {font-size:.78rem; font-weight:300; opacity:.65; margin:.6rem .25rem 0;}
 .sg-hint b {font-weight:500;}
 /* Comparaison de deux actions */
@@ -320,6 +325,9 @@ def question_html(q: QuestionResult, data: FinancialData) -> str:
         f"<div class='sg-main'><div class='sg-title'>{html.escape(SHORT_TITLES[q.number])}</div>"
         f"<div class='sg-sub'>{periods}</div></div>"
         f"<div class='sg-values'>{values}</div></div>"
+    )
+    row += (
+        f"<details class='sg-why'><summary>Pourquoi ?</summary>{html.escape(WHY[q.number])}</details>"
     )
     notes = "".join(f"<div>ℹ️ {html.escape(n)}</div>" for n in q.notes)
     if notes:
@@ -686,6 +694,9 @@ def render_result(current: str, theme: str = "light") -> None:
         st.caption("Nom de la société non communiqué par Yahoo Finance.")
     render_grade(result, theme)
     render_questions(result, data)
+    note = currency_note(data.currency, journal_page.quote(data.ticker)[1])
+    if note:
+        st.markdown(f"<div class='sg-hint'>{html.escape(note)}</div>", unsafe_allow_html=True)
     render_evolution(data, theme)
     render_earnings(data, date.today())
     render_compare_form()

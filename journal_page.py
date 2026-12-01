@@ -16,6 +16,7 @@ from typing import Any, Callable
 import pandas as pd
 import streamlit as st
 
+from parallel import prefetch
 from stock_grader.journal import (
     BUY,
     SELL,
@@ -193,6 +194,8 @@ def render_follow_up(trades: list[Trade], grade_of: Callable[[str], tuple[str | 
         st.error(f"Ton historique contient une incohérence : {exc} Corrige-la dans « Historique ».")
         return
 
+    with st.spinner("Chargement des cours…"):
+        prefetch(quote, grade_of, tickers=[p.ticker for p in book.values() if p.is_open])
     rows, totals = [], {}
     for pos in book.values():
         total = totals.setdefault(pos.currency, {"cost": 0.0, "value": 0.0, "realized": 0.0, "complete": True})
