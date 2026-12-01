@@ -16,7 +16,7 @@ import analyses_page
 import journal_page
 import privacy_page
 from stock_grader.charts import metric_chart
-from stock_grader.ai_prompt import comparison_prompt, fcf_margin, format_percent, revenue_growth, single_prompt
+from stock_grader.ai_prompt import fcf_margin, format_percent, revenue_growth
 from stock_grader.grading import Answer, GradeResult, QuestionResult, grade
 from stock_grader.models import CompanyMatch, FinancialData
 from stock_grader.report import (
@@ -635,23 +635,6 @@ def render_compare_form() -> None:
         st.warning(st.session_state["compare_message"])
 
 
-def render_ai_helper(prompt: str) -> None:
-    """Consigne prête à copier dans un assistant IA gratuit : aucune IA n'est appelée par le site."""
-    with st.expander("Préparer une analyse IA (gratuit)"):
-        st.markdown(
-            "1. Copiez le texte ci-dessous (icône de copie en haut à droite du cadre).\n"
-            "2. Collez-le dans un assistant IA gratuit, puis envoyez."
-        )
-        st.code(prompt, language=None, wrap_lines=True)
-        claude_col, chatgpt_col = st.columns(2)
-        claude_col.link_button("Ouvrir Claude.ai", "https://claude.ai/new", width="stretch")
-        chatgpt_col.link_button("Ouvrir ChatGPT", "https://chatgpt.com/", width="stretch")
-        st.caption(
-            "L'IA peut se tromper : vérifiez ses affirmations avec les chiffres affichés ici. "
-            "Ce n'est pas un conseil en investissement."
-        )
-
-
 LEAD = (
     "La santé financière d’une entreprise notée de A à F,",
     "à partir de 5 questions sur son chiffre d’affaires et son Free Cash Flow.",
@@ -897,8 +880,6 @@ def render_result(current: str, theme: str = "light") -> None:
     render_evolution(data, theme)
     render_earnings(data, date.today())
     render_compare_form()
-    st.markdown("<div class='sg-section'>Aller plus loin</div>", unsafe_allow_html=True)
-    render_ai_helper(single_prompt(result, data, date.today()))
 
     if result.incomplete:
         # Un résultat incomplet peut venir d'une erreur passagère de Yahoo (masquée par
@@ -1012,8 +993,6 @@ def render_comparison(first: str, second: str, theme: str = "light") -> None:
         )
 
     render_compare_form()
-    st.markdown("<div class='sg-section'>Aller plus loin</div>", unsafe_allow_html=True)
-    render_ai_helper(comparison_prompt(pairs[0], pairs[1], date.today()))
 
     fetched = min(fetched_at for _, fetched_at in loaded)  # type: ignore[misc]
     st.caption(f"Données Yahoo Finance récupérées le {fetched:%d/%m/%Y à %H:%M} UTC.")
