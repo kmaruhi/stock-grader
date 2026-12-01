@@ -68,14 +68,27 @@ class SheetStore:
         self.cipher = cipher
         self.book = gspread.service_account_from_dict(service_account_info).open_by_key(sheet_id)
 
+    def _tab(self, name: str, header: list[str]):
+        """Onglet ``name`` ; créé avec sa ligne de titre s'il n'existe pas encore
+        (l'enseignante n'a qu'à créer une feuille vide et la partager avec le robot)."""
+        import gspread
+
+        try:
+            ws = self.book.worksheet(name)
+        except gspread.WorksheetNotFound:
+            ws = self.book.add_worksheet(title=name, rows=200, cols=max(10, len(header)))
+        if not ws.row_values(1):
+            ws.update(range_name="A1", values=[header])
+        return ws
+
     def _journal_sheet(self):
-        ws = self.book.worksheet(JOURNAL_TAB)
+        ws = self._tab(JOURNAL_TAB, JOURNAL_HEADER)
         if ws.row_values(1)[:3] != JOURNAL_HEADER:
             ws.update(range_name="A1:C1", values=[JOURNAL_HEADER])
         return ws
 
     def allowed(self) -> set[str]:
-        return parse_allowed(self.book.worksheet(ALLOWED_TAB).col_values(1))
+        return parse_allowed(self._tab(ALLOWED_TAB, ["email"]).col_values(1))
 
     def _row_of(self, ws, owner: str) -> int | None:
         for index, value in enumerate(ws.col_values(1), start=1):
