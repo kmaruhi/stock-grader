@@ -1,5 +1,9 @@
 # Identité visuelle « LVLUP with Lani » : ivoire, vert forêt et bronze ; thèmes clair et sombre
 # (le thème suit le réglage de l'appareil de l'élève).
+[server]
+# Sert le dossier static/ (motif de feuilles en fond de page).
+enableStaticServing = true
+
 [client]
 toolbarMode = "minimal"
 

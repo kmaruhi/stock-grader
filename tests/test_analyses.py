@@ -1,5 +1,6 @@
 """Analyses de Lani : lecture de la base Notion (API simulée), niveaux et page réservée."""
 
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -115,7 +116,6 @@ def student(monkeypatch):
     memory = MemoryStore(JournalCipher(JournalCipher.new_key()), CLASS_CODE)
     monkeypatch.setattr(journal_page, "journal_store", lambda: memory)
     monkeypatch.setattr(journal_page, "quote", lambda ticker: (50.0, "USD"))
-    monkeypatch.setattr(analyses_page, "history", lambda ticker: [(date(2026, 1, 1), 40.0), (date(2026, 11, 27), 50.0)])
     original_loader = analyses_page.load_analyses
     yield
     analyses_page.load_analyses = original_loader
@@ -145,23 +145,64 @@ def test_wrong_class_code_is_refused(student):
     assert "an-tick" not in "\n".join(m.value for m in at.markdown)
 
 
-def test_student_sees_every_analysis_with_levels_and_filters(student):
+def markdown_text(at):
+    return "\n".join(m.value for m in at.markdown)
+
+
+def test_student_sees_a_gallery_with_key_figures_and_filters(student):
     at = open_analyses(CLASS_CODE, [analysis_from_page(p) for p in api_pages()])
     assert not at.exception
-    md = "\n".join(m.value for m in at.markdown)
+    md = markdown_text(at)
     for ticker in ("TEM", "GRAB", "CRCL", "HOOD", "GFI", "PGNY"):
-        assert f"<div class='an-tick'>{ticker}</div>" in md
-    assert "6 analyses · 3 position(s) ouverte(s) · 2 objectif(s) atteint(s)" in md
+        assert f"<div class='an-tick'>{ticker}" in md
+    # Chiffres clés : 6 analyses, 3 positions ouvertes, 2 analyses avec objectif atteint.
+    assert "<div class='n'>6</div><div class='l'>analyses</div>" in md
+    assert "<div class='n'>3</div><div class='l'>positions ouvertes</div>" in md
+    assert "<div class='n'>2</div><div class='l'>objectifs atteints</div>" in md
     assert "pas un conseil financier" in md
-    # CRCL : zone 65–73 $, TP1 105 $ à +110 % du cours simulé (50 $), stop non renseigné.
-    assert "65,00 &#36; – 73,00 &#36;" in md and "+110,0 %" in md and "non renseigné" in md
-    assert "sous la zone d&#x27;entrée" in md or "sous la zone d'entrée" in md
-    assert len(at.get("vega_lite_chart")) == 6
-    at.selectbox(key="an_status").set_value("En attente d'entrée").run()
-    md = "\n".join(m.value for m in at.markdown)
-    assert "<div class='an-tick'>PGNY</div>" in md and "<div class='an-tick'>CRCL</div>" not in md
+    # Plus récentes d'abord : GFI et PGNY (15/10/2026) avant HOOD (18/03/2026).
+    assert md.index("an-tick'>GFI") < md.index("an-tick'>HOOD")
+    # Vignette : graphique TradingView de Lani ; aucun graphique généré.
+    assert "https://s3.tradingview.com/snapshots/4/467cpQMQ.png" in md
+    assert len(at.get("vega_lite_chart")) == 0
+    assert "an-status tp2" in md and "an-status wait" in md  # couleurs de statut
+    assert sum(b.label == "Voir l'analyse" for b in at.button) == 6
+    # Filtre « TP atteint » : TEM et HOOD seulement.
+    at.pills(key="an_status").set_value("TP atteint").run()
+    md = markdown_text(at)
+    assert "an-tick'>TEM" in md and "an-tick'>HOOD" in md and "an-tick'>CRCL" not in md
+
+
+def test_detail_shows_the_tradingview_chart_ladder_and_reasoning(student):
+    analyses = [analysis_from_page(p) for p in api_pages()]
+    analyses[0] = replace(analyses[0], body="Mon raisonnement sur Tempus.")  # TEM, TP2 atteint
+    at = open_analyses(CLASS_CODE, analyses)
+    next(b for b in at.button if b.key == "voir_page-0").click().run()
+    assert not at.exception
+    md = markdown_text(at)
+    assert "Mon raisonnement sur Tempus." in md
+    assert "Ouvrir le graphique sur TradingView" in md and len(at.get("image")) == 1
+    # Échelle : TP1 et TP2 atteints (✓ via la classe « hit »), TP3 non ; cours actuel placé.
+    assert "<div class='an-step hit'><span class='k'>TP2</span>" in md
+    assert "<div class='an-step hit'><span class='k'>TP1</span>" in md
+    assert "<div class='an-step '><span class='k'>TP3</span>" in md
+    assert "<span class='k'>Cours actuel</span>" in md and "non renseigné" in md
 
 
 def test_notion_not_configured_yet(student):
     at = open_analyses(CLASS_CODE, None)
     assert "Les analyses arrivent bientôt" in at.info[0].value
+
+
+def test_progress_reached_targets_and_new_tag():
+    from stock_grader.analyses import in_group, is_new, progress, reached_targets
+
+    tem = analysis_from_page(api_pages()[0])  # zone 40–50, TP 67/85/105, « TP2 atteint »
+    assert reached_targets(tem) == {"TP1", "TP2"}
+    done, marks = progress(tem, 77.5)  # à mi-chemin entre 50 et 105
+    assert done == pytest.approx(0.5)
+    assert [n for n, _ in marks] == ["TP1", "TP2", "TP3"] and marks[-1][1] == 1.0
+    assert progress(tem, 30)[0] == 0.0 and progress(tem, 200)[0] == 1.0
+    assert in_group(tem, "TP atteint") and not in_group(tem, "En attente") and in_group(tem, "Tous")
+    assert is_new(tem, date(2026, 6, 30)) and not is_new(tem, date(2026, 7, 10))
+
