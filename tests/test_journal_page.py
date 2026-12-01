@@ -15,9 +15,14 @@ CLASS_CODE = "LVLUP-2026"
 MY_CODE = "ORA-7K3P-Q9XD"
 
 
+COOKIES = {}  # cookies simulés du navigateur
+
+
 @pytest.fixture
 def store(monkeypatch):
     memory = MemoryStore(JournalCipher(JournalCipher.new_key()), CLASS_CODE)
+    COOKIES.clear()
+    monkeypatch.setattr(journal_page, "_cookie", lambda name: COOKIES.get(name))
     monkeypatch.setattr(journal_page, "journal_store", lambda: memory)
     monkeypatch.setattr(journal_page, "quote", lambda ticker: (200.0, "USD"))
     import streamlit as st
@@ -39,9 +44,11 @@ def enter_class_code(at, code=CLASS_CODE):
 
 
 def open_my_journal(at, code=MY_CODE):
-    next(t for t in at.text_input if t.label == "Mon code personnel").input(code)
-    next(b for b in at.button if b.label == "Ouvrir mon journal").click().run()
+    """Ouvre un journal existant avec le code de secours (cas d'un autre appareil)."""
+    at.text_input(key="backup_code_input").input(code)
+    next(b for b in at.button if b.label == "Ouvrir ce journal").click().run()
     return at
+
 
 
 def text(at):
@@ -62,43 +69,52 @@ def test_wrong_class_code_is_refused_and_blocked_after_five_tries(store):
         assert "Code incorrect" in at.error[0].value
     enter_class_code(at, CLASS_CODE)  # même le bon code attend une minute après 5 erreurs
     assert "Trop d'essais" in at.error[0].value
-    assert not any(t.label == "Mon code personnel" for t in at.text_input)
+    assert not at.tabs
 
 
-def test_class_code_ignores_case_and_dashes(store):
+def test_class_code_ignores_case_and_dashes_and_opens_the_journal_directly(store):
     at = enter_class_code(open_journal(), "lvlup 2026")
     assert not at.exception
-    assert any(t.label == "Mon code personnel" for t in at.text_input)
-
-
-def test_new_student_creates_a_journal_with_a_generated_code(store):
-    at = enter_class_code(open_journal())
-    code = at.code[0].value
-    assert code.startswith("ORA-")
-    create = next(b for b in at.button if b.label == "Créer mon journal")
-    assert create.disabled  # il faut d'abord confirmer avoir noté le code
-    at.checkbox(key="journal_code_noted").check().run()
-    next(b for b in at.button if b.label == "Créer mon journal").click().run()
-    assert not at.exception
-    assert [t.label for t in at.tabs] == ["Mon suivi", "Ajouter une opération", "Historique"]
-    from stock_grader.journal_store import normalize_code
-
-    assert store.has_journal(normalize_code(code))
-
-
-def test_unknown_personal_code_is_refused(store):
-    at = open_my_journal(enter_class_code(open_journal()), "ORA-AAAA-BBBB")
-    assert "Aucun journal ne correspond" in at.error[0].value
-    assert not any(t.label == "Mon suivi" for t in at.tabs)
-
-
-def test_student_reopens_journal_adds_a_purchase_and_sees_follow_up(store):
-    store.save("ORA7K3PQ9XD", [])
-    at = open_my_journal(enter_class_code(open_journal()), "ora 7k3p q9xd")
     assert [t.label for t in at.tabs] == ["Mon suivi", "Ajouter une opération", "Historique"]
     assert "Aucune opération" in at.info[0].value
-    assert "chiffré" in text(at)
+    assert store.rows == {}  # rien n'est écrit dans la feuille avant la première opération
+    assert at.code[0].value.startswith("ORA-")  # code de secours affiché
 
+
+def test_returning_student_goes_straight_in_thanks_to_the_browser(store):
+    store.save("ORA7K3PQ9XD", [Trade(date(2026, 1, 5), "AAPL", "Apple Inc.", BUY, 1, 100.0)])
+    COOKIES.update({"ora_classe": "LVLUP2026", "ora_journal": "ORA7K3PQ9XD"})
+    at = open_journal()  # aucun code à taper
+    assert not at.exception
+    assert not any(t.label == "Code de la classe" for t in at.text_input)
+    assert at.code[0].value == "ORA-7K3P-Q9XD"
+    assert at.dataframe[0].value.iloc[0]["Action"] == "Apple Inc. (AAPL)"
+
+
+def test_old_class_code_in_the_browser_no_longer_works_after_a_change(store):
+    COOKIES.update({"ora_classe": "ANCIENCODE"})
+    at = open_journal()
+    assert any(t.label == "Code de la classe" for t in at.text_input)
+
+
+def test_backup_code_opens_the_journal_on_another_device(store):
+    store.save("ORA7K3PQ9XD", [Trade(date(2026, 1, 5), "AAPL", "Apple Inc.", BUY, 1, 100.0)])
+    at = enter_class_code(open_journal())  # nouvel appareil : journal vide créé automatiquement
+    assert at.code[0].value != "ORA-7K3P-Q9XD"
+    at = open_my_journal(at, "ora 7k3p q9xd")
+    assert "Ton journal est ouvert sur cet appareil." in at.success[0].value
+    assert at.code[0].value == "ORA-7K3P-Q9XD"
+    assert at.dataframe[0].value.iloc[0]["Action"] == "Apple Inc. (AAPL)"
+
+
+def test_unknown_backup_code_is_refused(store):
+    at = open_my_journal(enter_class_code(open_journal()), "ORA-AAAA-BBBB")
+    assert "Aucun journal ne correspond" in at.error[0].value
+
+
+def test_student_adds_a_purchase(store):
+    at = enter_class_code(open_journal())
+    owner = journal_page.normalize_code(at.code[0].value)
     at.text_input(key="journal_query").input("AAPL")
     next(b for b in at.button if b.label == "Rechercher").click().run()
     assert not at.exception
@@ -106,17 +122,15 @@ def test_student_reopens_journal_adds_a_purchase_and_sees_follow_up(store):
     at.text_area[0].input("Note C mais CA en hausse")
     next(b for b in at.button if b.label == "Enregistrer l'opération").click().run()
     assert "Achat de 4 AAPL enregistré(e)." in at.success[0].value
-    saved = store.load("ORA7K3PQ9XD")
+    saved = store.load(owner)
     assert len(saved) == 1 and saved[0].quantity == 4 and saved[0].reason == "Note C mais CA en hausse"
     assert "AAPL" not in "".join(next(iter(store.rows.values())))  # stocké chiffré
-
-    next(b for b in at.button if b.label == "Fermer mon journal").click().run()
-    assert any(t.label == "Mon code personnel" for t in at.text_input)  # le code est redemandé
 
 
 def test_follow_up_and_history_for_existing_journal(store):
     store.save("ORA7K3PQ9XD", [Trade(date(2026, 1, 5), "AAPL", "Apple Inc.", BUY, 10, 150.0, 5.0, "USD", "test", "B")])
-    at = open_my_journal(enter_class_code(open_journal()))
+    COOKIES.update({"ora_journal": "ORA7K3PQ9XD"})
+    at = enter_class_code(open_journal())
     assert not at.exception
     metrics = {m.label: m.value for m in at.metric}
     assert metrics["Valeur actuelle (USD)"] == "2 000,00 $"
@@ -126,8 +140,7 @@ def test_follow_up_and_history_for_existing_journal(store):
 
 
 def test_selling_more_than_held_is_refused(store):
-    store.save("ORA7K3PQ9XD", [])
-    at = open_my_journal(enter_class_code(open_journal()))
+    at = enter_class_code(open_journal())
     at.text_input(key="journal_query").input("AAPL")
     next(b for b in at.button if b.label == "Rechercher").click().run()
     at.radio[0].set_value("Vente")
@@ -151,7 +164,7 @@ def test_class_code_chosen_in_the_secrets_wins_and_keeps_its_leading_zero(store,
     at = enter_class_code(open_journal(), CLASS_CODE)  # le code de la feuille ne marche plus
     assert "Code incorrect" in at.error[0].value
     at = enter_class_code(open_journal(), "012345")
-    assert any(t.label == "Mon code personnel" for t in at.text_input)
+    assert [t.label for t in at.tabs] == ["Mon suivi", "Ajouter une opération", "Historique"]
     at = enter_class_code(open_journal(), "12345")  # sans le 0 : refusé
     assert "Code incorrect" in at.error[0].value
 

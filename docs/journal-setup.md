@@ -56,14 +56,15 @@ becomes unreadable. Never change it once students have journals.
 
 ## 4. Giving access to your students
 
-1. Open the site → **Mon journal** (or **Analyses**). The site creates the `Acces` tab.
-2. Read the class code in your Sheet (tab `Acces`, cell A2) and post it in your Telegram group.
-3. Each student enters the class code, then on first use clicks **"Je n'ai pas encore de code"**:
-   the site shows them a **personal code** (e.g. `ORA-7K3P-Q9XD`) that opens *their* journal.
-   They must note it: without it, their journal cannot be found again.
+1. Post the class code in your Telegram group.
+2. A student types it once: their **journal opens immediately**, and "Analyses" too.
+   The phone or computer remembers it, so next time they go straight in.
+3. Inside the journal, **"Mon code de secours"** shows their personal code (e.g. `ORA-7K3P-Q9XD`).
+   They need it only to open their journal on another device or after clearing the browser.
+   Tell them to note it.
 
-To lock out former students, change the class code in cell A2 and share the new one.
-Their journals stay intact; their personal codes still work once they have the new class code.
+To lock out former students, change the class code and share the new one. Devices that knew the
+old code will ask for the new one; journals stay intact.
 
 ---
 

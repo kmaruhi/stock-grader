@@ -16,6 +16,7 @@ from typing import Any, Callable
 
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 from parallel import prefetch
 from stock_grader.journal import (
@@ -35,7 +36,8 @@ from stock_grader.sources import DataSourceError
 from stock_grader.sources.yahoo import YFinanceDataSource
 
 PRIVACY_NOTE = (
-    "Ton journal est personnel : il est chiffré et seul ton code personnel permet de l'ouvrir. "
+    "Ton journal est personnel et chiffré : cet appareil s'en souvient, et ton code de secours "
+    "permet de l'ouvrir ailleurs. "
     "C'est un outil de suivi, pas un conseil en investissement. "
     "N'indique jamais de numéro de compte bancaire ou de courtier."
 )
@@ -49,12 +51,6 @@ def _secret_section(name: str) -> dict[str, Any] | None:
     except Exception:  # pas de fichier de secrets
         return None
     return dict(section) if section else None
-
-
-def close_journal() -> None:
-    """« Fermer mon journal » : il faudra retaper le code personnel."""
-    for key in ("journal", "journal_owner", "journal_new_code"):
-        st.session_state.pop(key, None)
 
 
 @st.cache_resource(show_spinner=False)
@@ -110,6 +106,43 @@ def _save(store: JournalStore, owner: str, trades: list[Trade]) -> None:
 
 # --- Affichage -------------------------------------------------------------------
 
+# --- Mémoire du navigateur (cookies) : l'élève n'a rien à retaper à chaque visite ---------
+
+COOKIE_CLASS = "ora_classe"  # code de la classe déjà donné sur cet appareil
+COOKIE_JOURNAL = "ora_journal"  # code personnel du journal de cet appareil
+COOKIE_MAX_AGE = 400 * 24 * 3600  # le maximum accepté par les navigateurs
+
+
+def _cookie(name: str) -> str | None:
+    try:
+        return st.context.cookies.get(name)
+    except Exception:
+        return None
+
+
+def _remember(name: str, value: str) -> None:
+    """Retient un cookie à écrire dans le navigateur (écrit par write_cookies)."""
+    st.session_state.setdefault("cookies_to_write", {})[name] = normalize_code(value)
+
+
+def write_cookies() -> None:
+    pending = st.session_state.pop("cookies_to_write", None)
+    if not pending:
+        return
+    lines = "".join(
+        f"window.parent.document.cookie='{name}={value}; max-age={COOKIE_MAX_AGE}; path=/; SameSite=Lax';"
+        for name, value in pending.items()
+    )
+    components.html(f"<script>{lines}</script>", height=0)
+
+
+def display_code(owner: str) -> str:
+    """ORA7K3PQ9XD → ORA-7K3P-Q9XD (plus facile à recopier)."""
+    if len(owner) == 11 and owner.startswith("ORA"):
+        return f"{owner[:3]}-{owner[3:7]}-{owner[7:]}"
+    return owner
+
+
 MAX_TRIES = 5
 BLOCK_SECONDS = 60
 
@@ -123,7 +156,12 @@ def class_access(intro: str) -> JournalStore | None:
     if store is None:
         st.info("L'espace élèves est en cours de mise en place. Il sera bientôt accessible.")
         return None
+    if not st.session_state.get("class_ok"):
+        remembered = _cookie(COOKIE_CLASS)
+        if remembered and remembered == normalize_code(_class_code(store, id(store))):
+            st.session_state["class_ok"] = True  # code déjà donné sur cet appareil
     if st.session_state.get("class_ok"):
+        write_cookies()
         return store
     st.markdown(intro)
     with st.form("code_classe"):
@@ -140,6 +178,7 @@ def class_access(intro: str) -> JournalStore | None:
         expected = _class_code(store, id(store))
     if typed.strip() and normalize_code(typed) == normalize_code(expected):
         st.session_state["class_ok"] = True
+        _remember(COOKIE_CLASS, expected)
         st.session_state.pop("code_fails", None)
         st.rerun()
     fails = st.session_state.get("code_fails", 0) + 1
@@ -151,53 +190,52 @@ def class_access(intro: str) -> JournalStore | None:
     return None
 
 
-def _create_journal(store: JournalStore) -> None:
-    code = st.session_state.get("journal_new_code")
-    if not code:
-        return
-    owner = normalize_code(code)
-    if not store.has_journal(owner):
-        store.save(owner, [])
-    st.session_state["journal_owner"] = owner
-    st.session_state.pop("journal_new_code", None)
+def personal_access(store: JournalStore) -> str:
+    """Journal de cet appareil : retrouvé grâce au navigateur, sinon créé tout de suite.
 
-
-def personal_access(store: JournalStore) -> str | None:
-    """Ouvre le journal de l'élève avec SON code personnel (identifiant anonyme du journal)."""
+    Le code personnel (identifiant anonyme du journal) est retenu par le navigateur ; l'élève
+    le retrouve dans « Mon code de secours » pour ouvrir son journal sur un autre appareil.
+    Rien n'est écrit dans la feuille avant la première opération.
+    """
     owner = st.session_state.get("journal_owner")
-    if owner:
-        return owner
-    st.markdown(
-        "Ton **code personnel** ouvre ton journal à toi, et à personne d'autre. "
-        "Garde-le précieusement : sans lui, ton journal ne peut pas être retrouvé."
-    )
-    have, new = st.tabs(["J'ai déjà mon code", "Je n'ai pas encore de code"])
-    with have:
-        with st.form("code_perso"):
-            typed = st.text_input("Mon code personnel", placeholder="ex. ORA-7K3P-Q9XD")
-            submitted = st.form_submit_button("Ouvrir mon journal", type="primary")
-        if submitted:
-            code = normalize_code(typed)
-            if code and store.has_journal(code):
-                st.session_state["journal_owner"] = code
-                st.rerun()
-            st.error(
-                "Aucun journal ne correspond à ce code. Vérifie-le (les tirets et majuscules ne comptent pas). "
-                "Si tu n'as pas encore de journal, va dans « Je n'ai pas encore de code »."
-            )
-    with new:
-        code = st.session_state.setdefault("journal_new_code", new_code("ORA"))
-        st.markdown("Voici ton code personnel :")
-        st.code(code, language=None)
-        st.warning(
-            "Note-le maintenant (bloc-notes, capture d'écran…) : il ne sera plus affiché. "
-            "Ne le partage avec personne."
+    if not owner:
+        owner = normalize_code(_cookie(COOKIE_JOURNAL) or "")
+        if not owner:
+            owner = normalize_code(new_code("ORA"))
+            _remember(COOKIE_JOURNAL, owner)
+        st.session_state["journal_owner"] = owner
+    write_cookies()
+    return owner
+
+
+def _switch_journal(store: JournalStore) -> None:
+    code = normalize_code(st.session_state.get("backup_code_input", ""))
+    if code and store.has_journal(code):
+        st.session_state["journal_owner"] = code
+        st.session_state.pop("journal", None)
+        _remember(COOKIE_JOURNAL, code)
+        st.session_state["backup_message"] = ("success", "Ton journal est ouvert sur cet appareil.")
+    else:
+        st.session_state["backup_message"] = (
+            "error",
+            "Aucun journal ne correspond à ce code. Vérifie-le (tirets et majuscules ne comptent pas).",
         )
-        noted = st.checkbox("J'ai bien noté mon code", key="journal_code_noted")
-        st.button(
-            "Créer mon journal", type="primary", disabled=not noted, on_click=_create_journal, args=(store,)
+
+
+def render_backup(store: JournalStore, owner: str) -> None:
+    with st.expander("Mon code de secours (pour un autre téléphone ou ordinateur)"):
+        st.markdown(
+            "Cet appareil se souvient de ton journal. Pour l'ouvrir ailleurs (ou après avoir "
+            "effacé les données du navigateur), il te faudra ce code. **Note-le et garde-le pour toi.**"
         )
-    return None
+        st.code(display_code(owner), language=None)
+        st.markdown("**Ouvrir mon journal sur cet appareil avec un code de secours :**")
+        with st.form("code_secours"):
+            st.text_input("Code de secours", key="backup_code_input", placeholder="ex. ORA-7K3P-Q9XD")
+            st.form_submit_button("Ouvrir ce journal", on_click=_switch_journal, args=(store,))
+        message = st.session_state.pop("backup_message", None)
+        if message:
+            (st.success if message[0] == "success" else st.error)(message[1])
 
 
 def render_journal_page(
@@ -214,8 +252,6 @@ def render_journal_page(
     if store is None:
         return
     owner = personal_access(store)
-    if owner is None:
-        return
 
     try:
         trades = _load(store, owner)
@@ -223,10 +259,8 @@ def render_journal_page(
         st.error(str(exc))
         return
 
-    who, out = st.columns([3, 1.4], vertical_alignment="center")
-    who.caption("Ton journal personnel est ouvert.")
-    out.button("Fermer mon journal", on_click=close_journal, width="stretch")
     st.markdown(f"<div class='sg-disclaimer'>{PRIVACY_NOTE}</div>", unsafe_allow_html=True)
+    render_backup(store, owner)
 
     follow, add, history = st.tabs(["Mon suivi", "Ajouter une opération", "Historique"])
     with follow:
