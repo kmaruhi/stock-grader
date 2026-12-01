@@ -346,16 +346,12 @@ def test_intro_and_disclaimer_are_split_into_lines():
     )
 
 
-def ai_prompt_text(at):
-    return at.expander[0].code[0].value
-
-
-def test_single_result_offers_comparison_and_free_ai_prompt():
+def test_single_result_offers_comparison_but_no_ai_section():
     at = run("AAPL")
     assert at.text_input[1].label == "Comparer avec une autre action du même secteur"
-    assert at.expander[0].label == "Préparer une analyse IA (gratuit)"
-    prompt = ai_prompt_text(at)
-    assert "Apple Inc. (AAPL)" in prompt and "Note ORA SCORE : C — 3 critères validés sur 5" in prompt
+    md = all_markdown(at)
+    assert "analyse IA" not in md and "Aller plus loin" not in md  # section IA retirée pour l'instant
+    assert not any("IA" in e.label for e in at.expander)
 
 
 def test_compare_two_stocks_side_by_side():
@@ -369,8 +365,7 @@ def test_compare_two_stocks_side_by_side():
     assert "aria-label='Note C'" in md and "<div class='sg-cmp-tick'>AAPL</div>" in md
     assert "<div class='sg-cmp-tick'>GAP</div>" in md
     assert "Croissance du chiffre d&#x27;affaires" in md or "Croissance du chiffre d'affaires" in md
-    prompt = ai_prompt_text(at)
-    assert "Entreprise 1 : Apple Inc. (AAPL)" in prompt and "Entreprise 2 : GAP" in prompt
+    assert "analyse IA" not in md
     # Retour au détail d'une seule action.
     next(b for b in at.button if b.label == "Voir le détail de GAP").click().run()
     assert at.subheader[0].value == "`GAP`"
