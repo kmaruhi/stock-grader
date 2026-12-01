@@ -1,4 +1,4 @@
-"""Page « Confidentialité » (?page=confidentialite) : exigée par Google pour la connexion.
+"""Page « Confidentialité » (?page=confidentialite).
 
 Décrit, en termes simples, ce que le site stocke. Lien affiché en bas de chaque page.
 """
@@ -20,23 +20,23 @@ Cette page explique quelles données le site utilise et pourquoi.
 - Les données financières affichées proviennent de **Yahoo Finance**.
 
 #### Espace élèves (« Mon journal », « Analyses »)
-- **Connexion avec Google** : le site reçoit uniquement ton **nom** et ton **adresse e-mail**,
-  pour vérifier que tu fais partie des élèves inscrits. Il n'a accès ni à ton mot de passe,
-  ni à tes e-mails, ni à tes fichiers Google.
-- **Journal d'investissement** : les opérations que tu saisis sont **chiffrées** et stockées dans
-  une feuille Google appartenant à LVLUP with Lani. Ton adresse e-mail n'y apparaît pas
-  (seulement une empreinte anonyme), et personne ne lit ton journal en dehors de toi sur ce site.
-- **Liste des élèves autorisés** : ton adresse e-mail figure sur cette liste, gérée par
-  LVLUP with Lani, uniquement pour t'ouvrir l'accès.
-- Un **cookie de connexion** garde ta session ouverte ; il n'y a ni publicité ni pistage.
+- **Code de la classe** : il ouvre l'espace élèves. Aucun compte, aucune adresse e-mail,
+  aucun nom n'est demandé.
+- **Journal d'investissement** : il s'ouvre avec ton **code personnel**. Les opérations que tu
+  saisis sont **chiffrées** et stockées dans une feuille Google appartenant à LVLUP with Lani.
+  Ni ton nom ni ton code n'y apparaissent (seulement une empreinte anonyme du code), et
+  personne ne lit ton journal en dehors de toi sur ce site.
+- Garde ton code personnel pour toi : quiconque le connaît peut ouvrir ton journal.
+  Sans lui, le journal ne peut pas être retrouvé.
+- Il n'y a ni publicité ni pistage.
 
 #### Ce que le site ne fait pas
 - Il ne vend, ne loue et ne partage tes données avec personne.
 - Il ne te demande jamais de numéro de compte bancaire ou de courtier : n'en saisis pas.
 
 #### Tes droits
-Tu peux demander à consulter, corriger ou **supprimer** tes données (y compris ton journal)
-à tout moment en écrivant à **{CONTACT}**. Tu peux aussi télécharger ton journal en Excel
+Tu peux demander la **suppression** de ton journal à tout moment en écrivant à **{CONTACT}**
+avec ton code personnel. Tu peux aussi télécharger ton journal en Excel
 depuis l'onglet « Historique ».
 
 #### Avertissement

@@ -167,11 +167,12 @@ def render_analyses_page(
     grade_of: Callable[[str], tuple[str | None, str | None]], grade_colors: dict, theme: str = "light"
 ) -> None:
     st.subheader("Les analyses de Lani")
-    access = journal_page.student_access(
+    store = journal_page.class_access(
         "Les analyses partagées dans le groupe Telegram, au même endroit et toujours à jour : "
-        "zones d'entrée, objectifs, graphiques et raisonnement. Espace réservé aux élèves."
+        "zones d'entrée, objectifs, graphiques et raisonnement. Espace réservé aux élèves : "
+        "entre le code de la classe."
     )
-    if access is None:
+    if store is None:
         return
     st.markdown(CSS + f"<div class='sg-disclaimer'>{html.escape(DISCLAIMER)}</div>", unsafe_allow_html=True)
 

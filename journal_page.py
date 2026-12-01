@@ -1,7 +1,7 @@
-"""Page « Mon journal » : espace élèves avec connexion Google (st.login).
+"""Page « Mon journal » : espace élèves protégé par le code de la classe.
 
-Chaque élève ne voit que son propre journal ; il est stocké chiffré dans une feuille
-Google (voir stock_grader/journal_store.py). Sans configuration (« Secrets » Streamlit),
+Chaque élève ouvre son propre journal avec son code personnel ; il est stocké chiffré
+dans une feuille Google (voir stock_grader/journal_store.py). Sans configuration (« Secrets » Streamlit),
 la page indique simplement que l'espace est en cours de mise en place.
 """
 
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 import json
+import time
 from dataclasses import replace
 from datetime import date
 from typing import Any, Callable
@@ -29,12 +30,12 @@ from stock_grader.journal import (
     positions,
     sort_trades,
 )
-from stock_grader.journal_store import JournalStore, SheetStore, email_allowed
+from stock_grader.journal_store import JournalStore, SheetStore, new_code, normalize_code
 from stock_grader.sources import DataSourceError
 from stock_grader.sources.yahoo import YFinanceDataSource
 
 PRIVACY_NOTE = (
-    "Ton journal est personnel : il est chiffré et seul(e) toi peux le lire sur ce site. "
+    "Ton journal est personnel : il est chiffré et seul ton code personnel permet de l'ouvrir. "
     "C'est un outil de suivi, pas un conseil en investissement. "
     "N'indique jamais de numéro de compte bancaire ou de courtier."
 )
@@ -50,27 +51,10 @@ def _secret_section(name: str) -> dict[str, Any] | None:
     return dict(section) if section else None
 
 
-def login_configured() -> bool:
-    auth = _secret_section("auth")
-    return bool(auth and auth.get("client_id") and auth.get("client_secret"))
-
-
-def current_email() -> str | None:
-    try:
-        if st.user.is_logged_in:
-            return str(st.user.email or "").strip().lower() or None
-    except Exception:
-        pass
-    return None
-
-
-def login() -> None:
-    st.login()
-
-
-def logout() -> None:
-    st.session_state.pop("journal", None)
-    st.logout()
+def close_journal() -> None:
+    """« Fermer mon journal » : il faudra retaper le code personnel."""
+    for key in ("journal", "journal_owner", "journal_new_code"):
+        st.session_state.pop(key, None)
 
 
 @st.cache_resource(show_spinner=False)
@@ -89,9 +73,9 @@ def journal_store() -> JournalStore | None:
 
 
 @st.cache_data(ttl=60, show_spinner=False)
-def _allowed(_store: JournalStore, store_id: int) -> set[str]:
-    # Relu toutes les minutes : une adresse ajoutée dans la feuille est prise en compte vite.
-    return _store.allowed()
+def _class_code(_store: JournalStore, store_id: int) -> str:
+    # Relu toutes les minutes : un nouveau code tapé dans la feuille est vite pris en compte.
+    return _store.class_code()
 
 
 @st.cache_data(ttl=15 * 60, show_spinner=False)
@@ -104,49 +88,111 @@ def quote(ticker: str) -> tuple[float | None, str | None]:
 
 # --- Données du journal (session) -------------------------------------------------
 
-def _load(store: JournalStore, email: str) -> list[Trade]:
+def _load(store: JournalStore, owner: str) -> list[Trade]:
     cached = st.session_state.get("journal")
-    if cached and cached[0] == email:
+    if cached and cached[0] == owner:
         return cached[1]
-    trades = store.load(email)
-    st.session_state["journal"] = (email, trades)
+    trades = store.load(owner)
+    st.session_state["journal"] = (owner, trades)
     return trades
 
 
-def _save(store: JournalStore, email: str, trades: list[Trade]) -> None:
+def _save(store: JournalStore, owner: str, trades: list[Trade]) -> None:
     trades = sort_trades(trades)
-    store.save(email, trades)
-    st.session_state["journal"] = (email, trades)
+    store.save(owner, trades)
+    st.session_state["journal"] = (owner, trades)
 
 
 # --- Affichage -------------------------------------------------------------------
 
-def student_access(intro: str) -> tuple[JournalStore, str] | None:
-    """Contrôle d'accès commun aux espaces élèves : (stockage, e-mail) ou None.
+MAX_TRIES = 5
+BLOCK_SECONDS = 60
 
-    Affiche le bon message : espace pas encore configuré, bouton de connexion Google,
-    ou adresse absente de la liste « Eleves_autorises ».
+
+def class_access(intro: str) -> JournalStore | None:
+    """Espaces élèves : demande le code de la classe (une fois par visite).
+
+    Renvoie le stockage si le code a été donné, sinon None (le bon message est affiché).
     """
     store = journal_store()
-    if store is None or not login_configured():
-        st.info(
-            "L'espace élèves est en cours de mise en place. Il sera bientôt accessible "
-            "avec ton compte Google."
-        )
+    if store is None:
+        st.info("L'espace élèves est en cours de mise en place. Il sera bientôt accessible.")
         return None
-    email = current_email()
-    if not email:
-        st.markdown(intro)
-        st.button("Se connecter avec Google", type="primary", on_click=login, key=f"login_{abs(hash(intro))}")
+    if st.session_state.get("class_ok"):
+        return store
+    st.markdown(intro)
+    with st.form("code_classe"):
+        typed = st.text_input("Code de la classe", placeholder="Donné par ton enseignante (groupe Telegram)")
+        submitted = st.form_submit_button("Entrer", type="primary")
+    if not submitted:
         return None
-    if not email_allowed(email, _allowed(store, id(store))):
+    if time.time() < st.session_state.get("code_blocked_until", 0):
+        st.error("Trop d'essais : réessaie dans une minute.")
+        return None
+    expected = _class_code(store, id(store))
+    if normalize_code(typed) != normalize_code(expected):
+        _class_code.clear()  # le code a peut-être été changé dans la feuille
+        expected = _class_code(store, id(store))
+    if typed.strip() and normalize_code(typed) == normalize_code(expected):
+        st.session_state["class_ok"] = True
+        st.session_state.pop("code_fails", None)
+        st.rerun()
+    fails = st.session_state.get("code_fails", 0) + 1
+    st.session_state["code_fails"] = fails
+    if fails >= MAX_TRIES:
+        st.session_state["code_blocked_until"] = time.time() + BLOCK_SECONDS
+        st.session_state["code_fails"] = 0
+    st.error("Code incorrect. Vérifie le code de la classe donné par ton enseignante.")
+    return None
+
+
+def _create_journal(store: JournalStore) -> None:
+    code = st.session_state.get("journal_new_code")
+    if not code:
+        return
+    owner = normalize_code(code)
+    if not store.has_journal(owner):
+        store.save(owner, [])
+    st.session_state["journal_owner"] = owner
+    st.session_state.pop("journal_new_code", None)
+
+
+def personal_access(store: JournalStore) -> str | None:
+    """Ouvre le journal de l'élève avec SON code personnel (identifiant anonyme du journal)."""
+    owner = st.session_state.get("journal_owner")
+    if owner:
+        return owner
+    st.markdown(
+        "Ton **code personnel** ouvre ton journal à toi, et à personne d'autre. "
+        "Garde-le précieusement : sans lui, ton journal ne peut pas être retrouvé."
+    )
+    have, new = st.tabs(["J'ai déjà mon code", "Je n'ai pas encore de code"])
+    with have:
+        with st.form("code_perso"):
+            typed = st.text_input("Mon code personnel", placeholder="ex. ORA-7K3P-Q9XD")
+            submitted = st.form_submit_button("Ouvrir mon journal", type="primary")
+        if submitted:
+            code = normalize_code(typed)
+            if code and store.has_journal(code):
+                st.session_state["journal_owner"] = code
+                st.rerun()
+            st.error(
+                "Aucun journal ne correspond à ce code. Vérifie-le (les tirets et majuscules ne comptent pas). "
+                "Si tu n'as pas encore de journal, va dans « Je n'ai pas encore de code »."
+            )
+    with new:
+        code = st.session_state.setdefault("journal_new_code", new_code("ORA"))
+        st.markdown("Voici ton code personnel :")
+        st.code(code, language=None)
         st.warning(
-            f"Accès réservé aux élèves inscrits : l'adresse {email} n'est pas sur la liste. "
-            "Demande à ton enseignante de l'ajouter, puis reconnecte-toi."
+            "Note-le maintenant (bloc-notes, capture d'écran…) : il ne sera plus affiché. "
+            "Ne le partage avec personne."
         )
-        st.button("Se déconnecter", on_click=logout, key=f"logout_{abs(hash(intro))}")
-        return None
-    return store, email
+        noted = st.checkbox("J'ai bien noté mon code", key="journal_code_noted")
+        st.button(
+            "Créer mon journal", type="primary", disabled=not noted, on_click=_create_journal, args=(store,)
+        )
+    return None
 
 
 def render_journal_page(
@@ -156,32 +202,34 @@ def render_journal_page(
 ) -> None:
     """resolve(texte) -> (symbole, choix) ; grade_of(symbole) -> (note, nom de la société)."""
     st.subheader("Mon journal d'investissement")
-    access = student_access(
+    store = class_access(
         "Note tes achats et tes ventes, suis tes gains et l'évolution de la note "
-        "ORA SCORE de tes actions. Espace réservé aux élèves."
+        "ORA SCORE de tes actions. Espace réservé aux élèves : entre le code de la classe."
     )
-    if access is None:
+    if store is None:
         return
-    store, email = access
+    owner = personal_access(store)
+    if owner is None:
+        return
 
     try:
-        trades = _load(store, email)
+        trades = _load(store, owner)
     except JournalError as exc:
         st.error(str(exc))
         return
 
     who, out = st.columns([3, 1.4], vertical_alignment="center")
-    who.caption(f"Connecté(e) : {email}")
-    out.button("Se déconnecter", on_click=logout, width="stretch")
+    who.caption("Ton journal personnel est ouvert.")
+    out.button("Fermer mon journal", on_click=close_journal, width="stretch")
     st.markdown(f"<div class='sg-disclaimer'>{PRIVACY_NOTE}</div>", unsafe_allow_html=True)
 
     follow, add, history = st.tabs(["Mon suivi", "Ajouter une opération", "Historique"])
     with follow:
         render_follow_up(trades, grade_of)
     with add:
-        render_add_form(store, email, trades, resolve, grade_of, render_choices)
+        render_add_form(store, owner, trades, resolve, grade_of, render_choices)
     with history:
-        render_history(store, email, trades)
+        render_history(store, owner, trades)
 
 
 def render_follow_up(trades: list[Trade], grade_of: Callable[[str], tuple[str | None, str | None]]) -> None:
@@ -271,7 +319,7 @@ def _search(resolve: Callable[[str], tuple[str | None, list]]) -> None:
 
 def render_add_form(
     store: JournalStore,
-    email: str,
+    owner: str,
     trades: list[Trade],
     resolve: Callable[[str], tuple[str | None, list]],
     grade_of: Callable[[str], tuple[str | None, str | None]],
@@ -330,7 +378,7 @@ def render_add_form(
     )
     try:
         check_trade(trades, trade)
-        _save(store, email, [*trades, trade])
+        _save(store, owner, [*trades, trade])
     except JournalError as exc:
         st.error(str(exc))
         return
@@ -380,7 +428,7 @@ def excel_export(trades: list[Trade]) -> bytes:
     return buffer.getvalue()
 
 
-def render_history(store: JournalStore, email: str, trades: list[Trade]) -> None:
+def render_history(store: JournalStore, owner: str, trades: list[Trade]) -> None:
     if not trades:
         st.info("Ton historique est vide.")
         return
@@ -422,7 +470,7 @@ def render_history(store: JournalStore, email: str, trades: list[Trade]) -> None
             if any(t.quantity <= 0 or t.price <= 0 for t in updated):
                 raise JournalError("Quantités et prix doivent être supérieurs à 0.")
             positions(updated)
-            _save(store, email, updated)
+            _save(store, owner, updated)
         except JournalError as exc:
             st.error(f"Modifications non enregistrées : {exc}")
         else:
