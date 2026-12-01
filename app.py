@@ -170,6 +170,8 @@ h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; fo
 [data-testid="stElementContainer"]:has([data-testid="stButtonGroup"]) {display:flex; justify-content:center; width:100%;}
 [data-testid="stButtonGroup"] {width:auto !important;}
 @media (max-width:640px) {[data-testid="stButtonGroup"] button {padding-left:.7rem !important; padding-right:.7rem !important;}}
+/* Cadre invisible qui écrit la mémoire du navigateur (cookies) : sans espace à l'écran. */
+[data-testid="stElementContainer"]:has(iframe[height="0"]) {display:none;}
 .sg-card {display:flex; align-items:center; justify-content:space-between; gap:1rem; background:var(--sg-card);
           border:1px solid var(--sg-line); border-radius:1rem; padding:.95rem 1.1rem; margin:1rem 0 .75rem;}
 .sg-muted {font-size:.85rem; opacity:.65; margin:1rem 0 .75rem;}

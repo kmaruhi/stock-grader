@@ -22,12 +22,14 @@ Cette page explique quelles données le site utilise et pourquoi.
 #### Espace élèves (« Mon journal », « Analyses »)
 - **Code de la classe** : il ouvre l'espace élèves. Aucun compte, aucune adresse e-mail,
   aucun nom n'est demandé.
-- **Journal d'investissement** : il s'ouvre avec ton **code personnel**. Les opérations que tu
-  saisis sont **chiffrées** et stockées dans une feuille Google appartenant à LVLUP with Lani.
-  Ni ton nom ni ton code n'y apparaissent (seulement une empreinte anonyme du code), et
-  personne ne lit ton journal en dehors de toi sur ce site.
-- Garde ton code personnel pour toi : quiconque le connaît peut ouvrir ton journal.
-  Sans lui, le journal ne peut pas être retrouvé.
+- **Journal d'investissement** : il est créé automatiquement et lié à un **code personnel**
+  (code de secours). Les opérations que tu saisis sont **chiffrées** et stockées dans une feuille
+  Google appartenant à LVLUP with Lani. Ni ton nom ni ton code n'y apparaissent (seulement une
+  empreinte anonyme du code), et personne ne lit ton journal en dehors de toi sur ce site.
+- **Mémoire de l'appareil** : deux cookies retiennent, sur ton téléphone ou ordinateur, le code
+  de la classe et ton code personnel, pour que tu n'aies rien à retaper. Ils servent uniquement
+  à ça. Si tu effaces les données du navigateur, il te faudra ton code de secours.
+- Garde ton code de secours pour toi : quiconque le connaît peut ouvrir ton journal.
 - Il n'y a ni publicité ni pistage.
 
 #### Ce que le site ne fait pas
