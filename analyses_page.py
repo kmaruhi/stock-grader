@@ -22,7 +22,6 @@ from stock_grader.analyses import (
     tradingview_image,
     zone_position,
 )
-from stock_grader.charts import analysis_chart
 from stock_grader.journal import format_money
 from stock_grader.sources import DataSourceError
 from stock_grader.sources.yahoo import YFinanceDataSource
@@ -81,14 +80,6 @@ def load_analyses() -> list[Analysis] | None:
     return _fetch(client.token, client.database_id)
 
 
-@st.cache_data(ttl=60 * 60, show_spinner=False)
-def history(ticker: str) -> list:
-    try:
-        return YFinanceDataSource().price_history(ticker, "1y")
-    except DataSourceError:
-        return []
-
-
 def _pct(value: float | None) -> str:
     return "—" if value is None else f"{value * 100:+.1f} %".replace(".", ",")
 
@@ -145,17 +136,13 @@ def render_card(
 
     with st.container(border=True):
         st.markdown(head + facts + f"<div class='an-levels'>{''.join(levels)}</div>", unsafe_allow_html=True)
-        chart = analysis_chart(history(a.ticker), a.entry_zone, a.targets, a.stop, "$" if currency == "USD" else currency, theme)
-        if chart is not None:
-            st.altair_chart(chart, theme=None, width="stretch")
-            st.caption("Cours sur un an (Yahoo Finance) · bande verte : zone d'entrée · pointillés : objectifs et stop.")
-        images = [(link, tradingview_image(link)) for link in a.charts]
-        if images:
-            with st.expander("Graphique de Lani (TradingView)"):
-                for link, image in images:
-                    if image:
-                        st.image(image, width="stretch")
-                    st.markdown(f"[Ouvrir sur TradingView]({link})")
+        # Graphiques TradingView de Lani, affichés directement dans la carte.
+        for link in a.charts:
+            image = tradingview_image(link)
+            if image:
+                st.image(image, width="stretch")
+            st.markdown(f"<div class='sg-hint'><a href='{html.escape(link, quote=True)}' target='_blank'>"
+                        "Ouvrir le graphique sur TradingView ↗</a></div>", unsafe_allow_html=True)
         if a.body:
             with st.expander("Le raisonnement de Lani", expanded=True):
                 st.markdown(a.body)
@@ -208,6 +195,6 @@ def render_analyses_page(
         st.caption("Aucune analyse ne correspond à ces filtres.")
     # Toutes les actions affichées sont chargées en même temps (sinon 2 à 4 s chacune, l'une après l'autre).
     with st.spinner("Chargement des cours et des notes ORA SCORE…"):
-        prefetch(grade_of, journal_page.quote, history, tickers=[a.ticker for a in shown])
+        prefetch(grade_of, journal_page.quote, tickers=[a.ticker for a in shown])
     for analysis in shown:
         render_card(analysis, grade_of, grade_colors, theme)

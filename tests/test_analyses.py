@@ -115,7 +115,6 @@ def student(monkeypatch):
     memory = MemoryStore(JournalCipher(JournalCipher.new_key()), CLASS_CODE)
     monkeypatch.setattr(journal_page, "journal_store", lambda: memory)
     monkeypatch.setattr(journal_page, "quote", lambda ticker: (50.0, "USD"))
-    monkeypatch.setattr(analyses_page, "history", lambda ticker: [(date(2026, 1, 1), 40.0), (date(2026, 11, 27), 50.0)])
     original_loader = analyses_page.load_analyses
     yield
     analyses_page.load_analyses = original_loader
@@ -156,7 +155,10 @@ def test_student_sees_every_analysis_with_levels_and_filters(student):
     # CRCL : zone 65–73 $, TP1 105 $ à +110 % du cours simulé (50 $), stop non renseigné.
     assert "65,00 &#36; – 73,00 &#36;" in md and "+110,0 %" in md and "non renseigné" in md
     assert "sous la zone d&#x27;entrée" in md or "sous la zone d'entrée" in md
-    assert len(at.get("vega_lite_chart")) == 6
+    assert len(at.get("vega_lite_chart")) == 0  # plus de graphique généré : ceux de TradingView
+    assert md.count("Ouvrir le graphique sur TradingView") == 6
+    assert "https://www.tradingview.com/x/467cpQMQ/" in md
+    assert len(at.get("image")) == 6
     at.selectbox(key="an_status").set_value("En attente d'entrée").run()
     md = "\n".join(m.value for m in at.markdown)
     assert "<div class='an-tick'>PGNY</div>" in md and "<div class='an-tick'>CRCL</div>" not in md
