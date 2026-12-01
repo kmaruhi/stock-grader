@@ -14,6 +14,7 @@ import streamlit as st
 
 import analyses_page
 import journal_page
+import privacy_page
 from stock_grader.charts import metric_chart
 from stock_grader.ai_prompt import comparison_prompt, fcf_margin, format_percent, revenue_growth, single_prompt
 from stock_grader.grading import Answer, GradeResult, QuestionResult, grade
@@ -540,10 +541,13 @@ def render_header(theme: str, compact: bool) -> None:
     )
 
 
+PRIVACY_LINK = "<div class='sg-hint'><a href='?page=confidentialite' target='_self'>Confidentialité</a></div>"
+
+
 def render_intro(compact: bool) -> None:
     if compact:
         st.markdown(f"<p class='sg-lead' style='margin:0'>{lines_html(LEAD)}</p>", unsafe_allow_html=True)
-    st.markdown(f"<div class='sg-disclaimer'>{lines_html(DISCLAIMER)}</div>", unsafe_allow_html=True)
+    st.markdown(f"<div class='sg-disclaimer'>{lines_html(DISCLAIMER)}</div>{PRIVACY_LINK}", unsafe_allow_html=True)
 
 
 def render_choices(query: str, choices: list[CompanyMatch], on_choose=None, key_prefix: str = "choix") -> None:
@@ -611,6 +615,11 @@ def main() -> None:
         render_header(theme, compact=True)
         render_nav()
         journal_page.render_journal_page(_resolve_query, _grade_of, render_choices)
+        return
+    if st.query_params.get("page") == "confidentialite":
+        render_header(theme, compact=True)
+        render_nav()
+        privacy_page.render_privacy_page()
         return
     if st.query_params.get("page") == "analyses":
         render_header(theme, compact=True)
