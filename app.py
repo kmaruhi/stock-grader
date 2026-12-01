@@ -77,9 +77,12 @@ CSS = """
 @media (max-width:640px) {
   .block-container, [data-testid="stMainBlockContainer"] {padding-top:3.25rem;}
 }
-.stApp {background-image: var(--sg-glow), var(--sg-leaves); background-attachment: fixed, fixed;
-        background-repeat: no-repeat, no-repeat; background-position: center top, center 3rem;
-        background-size: auto, min(1100px, 150vw) auto;}
+/* 5 couches : lueur du haut, 3 halos colorés (--sg-orbs), feuillage. Une valeur par couche. */
+.stApp {background-image: var(--sg-glow), var(--sg-orbs), var(--sg-leaves);
+        background-attachment: fixed, fixed, fixed, fixed, fixed;
+        background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+        background-position: center top, center, center, center, center 3rem;
+        background-size: auto, 100% 100%, 100% 100%, 100% 100%, min(1100px, 150vw) auto;}
 h1, h2, h3 {letter-spacing:.01em;}
 h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; font-weight:500; letter-spacing:.14em;
          background:transparent !important; border:1px solid var(--sg-line-strong); border-radius:999px;
@@ -182,7 +185,7 @@ h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; fo
 /* Apparition douce des résultats et cartes */
 @keyframes sgFade {from {opacity:0; transform:translateY(6px);} to {opacity:1; transform:none;}}
 .sg-grade, .sg-list, .sg-card, .sg-cmp-card, .sg-hint, .sg-chart-title, .an-level,
-[data-testid="stVegaLiteChart"], [data-testid="stVerticalBlockBorderWrapper"] {animation:sgFade .5s ease both;}
+[data-testid="stVegaLiteChart"], [class*="st-key-glass_"] {animation:sgFade .5s ease both;}
 .sg-item {animation:sgFade .45s ease both;}
 .sg-item:nth-child(2) {animation-delay:.05s;} .sg-item:nth-child(3) {animation-delay:.1s;}
 .sg-item:nth-child(4) {animation-delay:.15s;} .sg-item:nth-child(5) {animation-delay:.2s;}
@@ -237,6 +240,29 @@ h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; fo
 .sg-skel-row {display:flex; align-items:center; gap:1.2rem; margin:1rem 0 1.25rem;}
 .sg-skel.ring {width:5.5rem; height:5.5rem; border-radius:50%; margin:0; flex:0 0 auto;}
 
+/* Verre dépoli : panneaux translucides, flou d'arrière-plan, liseré lumineux */
+.sg-list, .sg-card, .sg-cmp-card, .an-stat, .an-ladder, .an-level, .st-key-search_bar,
+[class*="st-key-glass_"], [data-testid="stExpander"] details,
+[data-testid="stForm"], [data-testid="stMetric"] {
+  background:var(--sg-glass) !important; border:1px solid var(--sg-glass-border) !important;
+  box-shadow:var(--sg-glass-shadow); -webkit-backdrop-filter:blur(16px) saturate(140%);
+  backdrop-filter:blur(16px) saturate(140%);}
+.sg-list, .sg-card, .sg-cmp-card, .an-ladder, [class*="st-key-glass_"],
+[data-testid="stExpander"] details, [data-testid="stForm"] {border-radius:1.25rem !important;}
+.st-key-search_bar [data-testid="stForm"] {background:transparent !important; border:none !important;
+  box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none;}
+[data-testid="stMetric"] {border-radius:1rem; padding:.8rem 1rem;}
+.sg-row + .sg-row, .sg-item + .sg-item, .an-step + .an-step, .sg-cmp-row + .sg-cmp-row {border-color:var(--sg-glass-edge) !important;}
+.sg-item:hover {background:var(--sg-glass-strong);}
+.sg-cmp-card:hover, .an-level:hover, .sg-card:hover, [class*="st-key-glass_"]:hover
+  {box-shadow:0 14px 40px rgba(0,0,0,.12), inset 0 1px 0 var(--sg-glass-border);}
+/* Fiche détaillée (fenêtre) en verre plus opaque, fond flouté */
+[data-testid="stDialog"] [role="dialog"] {background:var(--sg-glass-strong) !important;
+  border:1px solid var(--sg-glass-border); box-shadow:var(--sg-glass-shadow);
+  -webkit-backdrop-filter:blur(22px) saturate(150%); backdrop-filter:blur(22px) saturate(150%);}
+[data-testid="stDialog"] > div:first-child {-webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);}
+.an-thumb {box-shadow:inset 0 0 0 1px var(--sg-glass-edge);}
+
 /* Pied de page */
 .sg-footer {text-align:center; font-size:.78rem; opacity:.6; margin:2.5rem 0 .5rem; letter-spacing:.02em;}
 .sg-footer a {color:inherit !important; text-decoration:none;}
@@ -266,6 +292,14 @@ THEME_VARIABLES = {
         "no-bg": "rgba(155,63,63,.08)",
         "warn": "#a8823a",
         "glow": "radial-gradient(ellipse 80% 45% at 50% -5%, rgba(47,93,70,.10), transparent 70%)",
+        "orbs": "radial-gradient(circle at 12% 30%, rgba(47,93,70,.16), transparent 32%), "
+        "radial-gradient(circle at 88% 62%, rgba(176,138,46,.16), transparent 30%), "
+        "radial-gradient(circle at 30% 92%, rgba(63,127,191,.08), transparent 28%)",
+        "glass": "rgba(255,255,255,.55)",
+        "glass-strong": "rgba(255,255,255,.78)",
+        "glass-border": "rgba(255,255,255,.75)",
+        "glass-edge": "rgba(58,46,42,.10)",
+        "glass-shadow": "0 8px 32px rgba(58,46,42,.08), inset 0 1px 0 rgba(255,255,255,.9)",
         "leaves": "url('app/static/leaves_light.png')",
     },
     "dark": {
@@ -279,6 +313,14 @@ THEME_VARIABLES = {
         "no-bg": "rgba(224,138,138,.1)",
         "warn": "#e0bd73",
         "glow": "radial-gradient(ellipse 80% 50% at 50% -10%, rgba(77,138,104,.22), transparent 70%)",
+        "orbs": "radial-gradient(circle at 12% 30%, rgba(77,138,104,.22), transparent 34%), "
+        "radial-gradient(circle at 88% 62%, rgba(224,189,115,.12), transparent 30%), "
+        "radial-gradient(circle at 30% 92%, rgba(63,127,191,.10), transparent 28%)",
+        "glass": "rgba(255,255,255,.045)",
+        "glass-strong": "rgba(30,38,34,.72)",
+        "glass-border": "rgba(255,255,255,.10)",
+        "glass-edge": "rgba(255,255,255,.06)",
+        "glass-shadow": "0 8px 32px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08)",
         "leaves": "url('app/static/leaves_dark.png')",
     },
 }

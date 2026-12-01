@@ -254,7 +254,7 @@ def render_card(
     a: Analysis, grade_of: Callable[[str], tuple[str | None, str | None]], grade_colors: dict, today: date
 ) -> None:
     price, currency = journal_page.quote(a.ticker)
-    with st.container(border=True):
+    with st.container(border=True, key=f"glass_{a.page_id or a.ticker}"):
         st.markdown(card_html(a, price, currency or "USD", grade_colors, today), unsafe_allow_html=True)
         if st.button("Voir l'analyse", key=f"voir_{a.page_id or a.ticker}", width="stretch"):
             show_detail(a, grade_colors, grade_of(a.ticker)[0])
