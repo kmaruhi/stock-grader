@@ -77,7 +77,9 @@ CSS = """
 @media (max-width:640px) {
   .block-container, [data-testid="stMainBlockContainer"] {padding-top:3.25rem;}
 }
-.stApp {background-image: var(--sg-glow); background-attachment: fixed;}
+.stApp {background-image: var(--sg-glow), var(--sg-leaves); background-attachment: fixed, fixed;
+        background-repeat: no-repeat, no-repeat; background-position: center top, center 3rem;
+        background-size: auto, min(1100px, 150vw) auto;}
 h1, h2, h3 {letter-spacing:.01em;}
 h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; font-weight:500; letter-spacing:.14em;
          background:transparent !important; border:1px solid var(--sg-line-strong); border-radius:999px;
@@ -211,6 +213,30 @@ h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; fo
 .st-key-search_bar button {border-radius:999px; padding:.45rem 1.4rem;}
 [data-testid="stPills"] {margin-top:-.25rem;}
 
+/* Rubriques : texte simple, soulignement fin sous la rubrique active */
+.st-key-nav [data-testid="stButtonGroup"] {gap:.25rem;}
+.st-key-nav [data-testid="stButtonGroup"] button {background:transparent !important; border:none !important;
+  border-radius:0 !important; box-shadow:none !important; padding:.35rem .9rem !important; opacity:.6;
+  position:relative; transition:opacity .2s ease;}
+.st-key-nav [data-testid="stButtonGroup"] button:hover {opacity:.9; transform:none;}
+.st-key-nav [data-testid="stButtonGroup"] button[aria-checked="true"] {opacity:1; color:var(--sg-accent) !important;}
+.st-key-nav [data-testid="stButtonGroup"] button::after {content:""; position:absolute; left:20%; right:20%; bottom:0;
+  height:1.5px; border-radius:2px; background:var(--sg-accent); transform:scaleX(0); transition:transform .25s ease;}
+.st-key-nav [data-testid="stButtonGroup"] button[aria-checked="true"]::after {transform:scaleX(1);}
+
+/* Menu et barre de Streamlit masqués pour les visiteurs */
+[data-testid="stHeader"] {background:transparent; height:0; min-height:0;}
+[data-testid="stToolbar"], [data-testid="stMainMenu"], [data-testid="stDecoration"],
+[data-testid="stAppDeployButton"], #MainMenu {display:none !important;}
+
+/* Formes grises pendant le chargement (au lieu du sablier) */
+@keyframes sgShimmer {0% {background-position:-400px 0;} 100% {background-position:400px 0;}}
+.sg-skel {border-radius:.75rem; margin:.6rem 0;
+  background:linear-gradient(90deg, var(--sg-line) 25%, var(--sg-card) 50%, var(--sg-line) 75%);
+  background-size:800px 100%; animation:sgShimmer 1.3s linear infinite;}
+.sg-skel-row {display:flex; align-items:center; gap:1.2rem; margin:1rem 0 1.25rem;}
+.sg-skel.ring {width:5.5rem; height:5.5rem; border-radius:50%; margin:0; flex:0 0 auto;}
+
 /* Pied de page */
 .sg-footer {text-align:center; font-size:.78rem; opacity:.6; margin:2.5rem 0 .5rem; letter-spacing:.02em;}
 .sg-footer a {color:inherit !important; text-decoration:none;}
@@ -240,6 +266,7 @@ THEME_VARIABLES = {
         "no-bg": "rgba(155,63,63,.08)",
         "warn": "#a8823a",
         "glow": "radial-gradient(ellipse 80% 45% at 50% -5%, rgba(47,93,70,.10), transparent 70%)",
+        "leaves": "url('app/static/leaves_light.png')",
     },
     "dark": {
         "accent": "#8fc4a1",
@@ -252,6 +279,7 @@ THEME_VARIABLES = {
         "no-bg": "rgba(224,138,138,.1)",
         "warn": "#e0bd73",
         "glow": "radial-gradient(ellipse 80% 50% at 50% -10%, rgba(77,138,104,.22), transparent 70%)",
+        "leaves": "url('app/static/leaves_dark.png')",
     },
 }
 
@@ -783,17 +811,29 @@ def _page_icon() -> str:
     return str(path) if path.exists() else "📈"
 
 
+SKELETON = (
+    "<div class='sg-skel' style='height:1.9rem;width:55%'></div>"
+    "<div class='sg-skel-row'><div class='sg-skel ring'></div><div style='flex:1'>"
+    "<div class='sg-skel' style='height:.8rem;width:30%'></div>"
+    "<div class='sg-skel' style='height:1.4rem;width:75%'></div></div></div>"
+    + "".join("<div class='sg-skel' style='height:4.2rem'></div>" for _ in range(5))
+)
+
+
 def load(ticker: str) -> tuple[FinancialData, datetime] | None:
     """Données d'une action, ou None (le message d'erreur est alors affiché)."""
     if not TICKER_PATTERN.fullmatch(ticker):
         st.error(f"« {ticker} » n'est pas un ticker valide (lettres, chiffres et . - ^ = uniquement).")
         return None
-    with st.spinner(f"Récupération des données de {ticker}…"):
-        try:
-            return fetch_data(ticker)
-        except DataSourceError as exc:
-            st.error(f"Erreur : {exc}")
-            return None
+    placeholder = st.empty()
+    placeholder.markdown(SKELETON, unsafe_allow_html=True)  # visible pendant le chargement
+    try:
+        return fetch_data(ticker)
+    except DataSourceError as exc:
+        st.error(f"Erreur : {exc}")
+        return None
+    finally:
+        placeholder.empty()
 
 
 def render_result(current: str, theme: str = "light") -> None:
