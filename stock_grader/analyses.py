@@ -63,6 +63,66 @@ class Analysis:
         return STATUSES.get(self.status or "", "neutral")
 
 
+# Groupes de statuts pour les filtres, et nom CSS de chaque statut (couleurs comme dans Notion).
+STATUS_GROUPS = {
+    "En attente": ("En attente d'entrée",),
+    "Position ouverte": ("Position ouverte",),
+    "TP atteint": ("TP1 atteint", "TP2 atteint", "TP3 atteint"),
+    "Stop / invalidée": ("Stop touché", "Invalidée"),
+}
+STATUS_SLUGS = {
+    "En attente d'entrée": "wait",
+    "Position ouverte": "open",
+    "TP1 atteint": "tp1",
+    "TP2 atteint": "tp2",
+    "TP3 atteint": "tp3",
+    "Stop touché": "stop",
+    "Invalidée": "void",
+}
+NEW_DAYS = 7
+
+
+def status_slug(status: str | None) -> str:
+    return STATUS_SLUGS.get(status or "", "wait")
+
+
+def in_group(analysis: Analysis, group: str | None) -> bool:
+    return not group or group == "Tous" or (analysis.status or "") in STATUS_GROUPS.get(group, ())
+
+
+def reached_targets(analysis: Analysis) -> set[str]:
+    """Objectifs atteints d'après le statut : « TP2 atteint » → {TP1, TP2}."""
+    status = analysis.status or ""
+    if status.startswith("TP") and status[2:3].isdigit():
+        return {f"TP{i}" for i in range(1, int(status[2]) + 1)}
+    return set()
+
+
+def is_new(analysis: Analysis, today: date) -> bool:
+    return analysis.published is not None and 0 <= (today - analysis.published).days < NEW_DAYS
+
+
+def progress(analysis: Analysis, price: float | None) -> tuple[float, list[tuple[str, float]]] | None:
+    """Chemin parcouru par le cours, de l'entrée (haut de zone) au dernier objectif.
+
+    Renvoie (part parcourue entre 0 et 1, [(objectif, position entre 0 et 1)]), ou None si
+    la zone d'entrée ou les objectifs manquent.
+    """
+    zone, targets = analysis.entry_zone, analysis.targets
+    if zone is None or not targets:
+        return None
+    start, end = zone[1], max(v for _, v in targets)
+    if end <= start:
+        return None
+    span = end - start
+    done = 0.0 if price is None else min(max((price - start) / span, 0.0), 1.0)
+    return done, [(name, min(max((v - start) / span, 0.0), 1.0)) for name, v in targets]
+
+
+def sort_recent_first(analyses: list[Analysis]) -> list[Analysis]:
+    return sorted(analyses, key=lambda a: a.published or date.min, reverse=True)
+
+
 def distance(price: float | None, level: float | None) -> float | None:
     """Écart relatif du niveau par rapport au cours (ex. +0,12 = 12 % au-dessus)."""
     if price is None or level is None or price <= 0:
