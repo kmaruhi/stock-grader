@@ -112,7 +112,7 @@ def test_selling_more_than_held_is_refused(store):
 def test_nav_switches_between_grading_and_journal(store):
     at = open_journal(None)
     assert at.segmented_control[0].value == "Mon journal"
-    at.segmented_control[0].set_value("Noter une action").run()
+    at.segmented_control[0].set_value("Noter").run()
     assert not at.exception
     assert "page" not in at.query_params
     assert at.text_input[0].label == "Société ou symbole"

@@ -107,3 +107,36 @@ lost or changed, every journal becomes unreadable, including for the students.
   only scrambled text in the Sheet. Technically, someone holding the `encryption_key` could
   decode them, so keep the key private.
 - **Backup:** the Sheet is your backup. Students can also download their own journal as Excel.
+
+---
+
+# "Analyses" tab: connect your Notion database (5 min)
+
+The "Analyses" tab shows your Notion database **Analyses** to logged-in students
+(same student list as "Mon journal"). The website needs its own read-only key to Notion.
+
+1. Go to <https://www.notion.so/profile/integrations> → **New integration**.
+2. Name: `ORA SCORE site`. Workspace: the one containing "Les Analyses de Lani".
+   Type: **Internal**. Click **Save**.
+3. On the integration page, open **Capabilities** and keep only **Read content**
+   (untick "Update content" and "Insert content"). Save.
+4. Copy the **Internal Integration Secret** (it starts with `ntn_`). It's a password:
+   don't send it in a chat.
+5. Open your page **"Les Analyses de Lani - LVLUP INVEST"** in Notion → **⋯** (top right) →
+   **Connections** → **Connect to** → choose **ORA SCORE site** → **Confirm**.
+   This gives the site access to that page and its database only.
+6. In Streamlit → **⋮** → **Settings** → **Secrets**, add at the end:
+
+```toml
+[notion]
+token = "ntn_…your secret…"
+database = "https://app.notion.com/p/cd3794526a324795b7f8936e4b520d6f"
+```
+
+7. **Save**. Within a minute, the "Analyses" tab shows your analyses. Changes you make in
+   Notion appear on the site within 15 minutes.
+
+What the site reads from each analysis: Ticker, Entreprise, Statut, Secteur, Horizon,
+Note (A–F), Date de publication, Entrée min / max, TP1–TP3, Stop / Invalidation,
+Graphique (TradingView links) and the text written **inside** the analysis page
+(shown as "Le raisonnement de Lani").

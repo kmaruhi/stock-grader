@@ -12,6 +12,7 @@ from datetime import date, datetime, timezone
 
 import streamlit as st
 
+import analyses_page
 import journal_page
 from stock_grader.charts import metric_chart
 from stock_grader.ai_prompt import comparison_prompt, fcf_margin, format_percent, revenue_growth, single_prompt
@@ -20,7 +21,9 @@ from stock_grader.models import CompanyMatch, FinancialData
 from stock_grader.report import (
     SHORT_TITLES,
     compared_periods,
+    WHY,
     criteria_text,
+    currency_note,
     describe_earnings,
     format_amount,
     grade_title,
@@ -136,6 +139,9 @@ h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; fo
 .sg-values .vs {opacity:.5; font-size:.8rem; padding:0 .15rem;}
 .sg-notes {padding:0 1.1rem .9rem 4.25rem; font-size:.78rem; font-weight:300; opacity:.75;}
 .sg-notes div + div {margin-top:.25rem;}
+.sg-why {padding:0 1.1rem .75rem 4.25rem; margin-top:-.45rem; font-size:.8rem; font-weight:300;}
+.sg-why summary {cursor:pointer; opacity:.65; font-size:.78rem; width:max-content;}
+.sg-why[open] summary {margin-bottom:.2rem;}
 .sg-hint {font-size:.78rem; font-weight:300; opacity:.65; margin:.6rem .25rem 0;}
 .sg-hint b {font-weight:500;}
 /* Comparaison de deux actions */
@@ -162,6 +168,7 @@ h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; fo
 [data-testid="stElementContainer"]:has(> [data-testid="stButtonGroup"]),
 [data-testid="stElementContainer"]:has([data-testid="stButtonGroup"]) {display:flex; justify-content:center; width:100%;}
 [data-testid="stButtonGroup"] {width:auto !important;}
+@media (max-width:640px) {[data-testid="stButtonGroup"] button {padding-left:.7rem !important; padding-right:.7rem !important;}}
 .sg-card {display:flex; align-items:center; justify-content:space-between; gap:1rem; background:var(--sg-card);
           border:1px solid var(--sg-line); border-radius:1rem; padding:.95rem 1.1rem; margin:1rem 0 .75rem;}
 .sg-muted {font-size:.85rem; opacity:.65; margin:1rem 0 .75rem;}
@@ -318,6 +325,9 @@ def question_html(q: QuestionResult, data: FinancialData) -> str:
         f"<div class='sg-main'><div class='sg-title'>{html.escape(SHORT_TITLES[q.number])}</div>"
         f"<div class='sg-sub'>{periods}</div></div>"
         f"<div class='sg-values'>{values}</div></div>"
+    )
+    row += (
+        f"<details class='sg-why'><summary>Pourquoi ?</summary>{html.escape(WHY[q.number])}</details>"
     )
     notes = "".join(f"<div>ℹ️ {html.escape(n)}</div>" for n in q.notes)
     if notes:
@@ -549,24 +559,29 @@ def render_choices(query: str, choices: list[CompanyMatch], on_choose=None, key_
     st.caption("La même société peut être cotée sur plusieurs bourses : la bourse est indiquée entre parenthèses.")
 
 
-NAV_GRADE = "Noter une action"
+NAV_GRADE = "Noter"
 NAV_JOURNAL = "Mon journal"
+NAV_ANALYSES = "Analyses"
+# Rubrique → valeur de ?page= dans l'adresse (la notation, publique, n'en a pas).
+NAV_PAGES = {NAV_JOURNAL: "journal", NAV_ANALYSES: "analyses"}
 
 
 def _on_nav() -> None:
-    if st.session_state.get("nav") == NAV_JOURNAL:
-        st.query_params["page"] = "journal"
+    page = NAV_PAGES.get(st.session_state.get("nav") or "")
+    if page:
+        st.query_params["page"] = page
     else:
         st.session_state["nav"] = NAV_GRADE
         st.query_params.pop("page", None)
 
 
 def render_nav() -> str:
-    """Bascule entre la notation (publique) et le journal (élèves connectés)."""
+    """Bascule entre la notation (publique) et les espaces élèves (connexion requise)."""
     if "nav" not in st.session_state:
-        st.session_state["nav"] = NAV_JOURNAL if st.query_params.get("page") == "journal" else NAV_GRADE
+        current = st.query_params.get("page", "")
+        st.session_state["nav"] = next((n for n, p in NAV_PAGES.items() if p == current), NAV_GRADE)
     st.segmented_control(
-        "Rubrique", [NAV_GRADE, NAV_JOURNAL], key="nav", on_change=_on_nav, label_visibility="collapsed"
+        "Rubrique", [NAV_GRADE, NAV_JOURNAL, NAV_ANALYSES], key="nav", on_change=_on_nav, label_visibility="collapsed"
     )
     return st.session_state.get("nav") or NAV_GRADE
 
@@ -596,6 +611,11 @@ def main() -> None:
         render_header(theme, compact=True)
         render_nav()
         journal_page.render_journal_page(_resolve_query, _grade_of, render_choices)
+        return
+    if st.query_params.get("page") == "analyses":
+        render_header(theme, compact=True)
+        render_nav()
+        analyses_page.render_analyses_page(_grade_of, GRADE_COLORS[theme], theme)
         return
 
     # Le ticker courant vit dans l'URL (?ticker=AAPL) : lien partageable, et le
@@ -674,6 +694,9 @@ def render_result(current: str, theme: str = "light") -> None:
         st.caption("Nom de la société non communiqué par Yahoo Finance.")
     render_grade(result, theme)
     render_questions(result, data)
+    note = currency_note(data.currency, journal_page.quote(data.ticker)[1])
+    if note:
+        st.markdown(f"<div class='sg-hint'>{html.escape(note)}</div>", unsafe_allow_html=True)
     render_evolution(data, theme)
     render_earnings(data, date.today())
     render_compare_form()

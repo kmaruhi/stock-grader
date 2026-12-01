@@ -16,6 +16,7 @@ from typing import Any, Callable
 import pandas as pd
 import streamlit as st
 
+from parallel import prefetch
 from stock_grader.journal import (
     BUY,
     SELL,
@@ -120,6 +121,34 @@ def _save(store: JournalStore, email: str, trades: list[Trade]) -> None:
 
 # --- Affichage -------------------------------------------------------------------
 
+def student_access(intro: str) -> tuple[JournalStore, str] | None:
+    """Contrôle d'accès commun aux espaces élèves : (stockage, e-mail) ou None.
+
+    Affiche le bon message : espace pas encore configuré, bouton de connexion Google,
+    ou adresse absente de la liste « Eleves_autorises ».
+    """
+    store = journal_store()
+    if store is None or not login_configured():
+        st.info(
+            "L'espace élèves est en cours de mise en place. Il sera bientôt accessible "
+            "avec ton compte Google."
+        )
+        return None
+    email = current_email()
+    if not email:
+        st.markdown(intro)
+        st.button("Se connecter avec Google", type="primary", on_click=login, key=f"login_{abs(hash(intro))}")
+        return None
+    if not email_allowed(email, _allowed(store, id(store))):
+        st.warning(
+            f"Accès réservé aux élèves inscrits : l'adresse {email} n'est pas sur la liste. "
+            "Demande à ton enseignante de l'ajouter, puis reconnecte-toi."
+        )
+        st.button("Se déconnecter", on_click=logout, key=f"logout_{abs(hash(intro))}")
+        return None
+    return store, email
+
+
 def render_journal_page(
     resolve: Callable[[str], tuple[str | None, list]],
     grade_of: Callable[[str], tuple[str | None, str | None]],
@@ -127,30 +156,13 @@ def render_journal_page(
 ) -> None:
     """resolve(texte) -> (symbole, choix) ; grade_of(symbole) -> (note, nom de la société)."""
     st.subheader("Mon journal d'investissement")
-    store = journal_store()
-    if store is None or not login_configured():
-        st.info(
-            "L'espace élèves est en cours de mise en place. Il sera bientôt accessible "
-            "avec ton compte Google."
-        )
+    access = student_access(
+        "Note tes achats et tes ventes, suis tes gains et l'évolution de la note "
+        "ORA SCORE de tes actions. Espace réservé aux élèves."
+    )
+    if access is None:
         return
-
-    email = current_email()
-    if not email:
-        st.markdown(
-            "Note tes achats et tes ventes, suis tes gains et l'évolution de la note "
-            "ORA SCORE de tes actions. Espace réservé aux élèves."
-        )
-        st.button("Se connecter avec Google", type="primary", on_click=login)
-        return
-
-    if not email_allowed(email, _allowed(store, id(store))):
-        st.warning(
-            f"Accès réservé aux élèves inscrits : l'adresse {email} n'est pas sur la liste. "
-            "Demande à ton enseignante de l'ajouter, puis reconnecte-toi."
-        )
-        st.button("Se déconnecter", on_click=logout)
-        return
+    store, email = access
 
     try:
         trades = _load(store, email)
@@ -182,6 +194,8 @@ def render_follow_up(trades: list[Trade], grade_of: Callable[[str], tuple[str | 
         st.error(f"Ton historique contient une incohérence : {exc} Corrige-la dans « Historique ».")
         return
 
+    with st.spinner("Chargement des cours…"):
+        prefetch(quote, grade_of, tickers=[p.ticker for p in book.values() if p.is_open])
     rows, totals = [], {}
     for pos in book.values():
         total = totals.setdefault(pos.currency, {"cost": 0.0, "value": 0.0, "realized": 0.0, "complete": True})
