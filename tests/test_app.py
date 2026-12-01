@@ -426,13 +426,13 @@ def test_currency_note_when_accounts_and_listing_differ():
 
 
 
-def test_privacy_page_for_google_login():
+def test_privacy_page():
     at = AppTest.from_file(APP)
     at.query_params["page"] = "confidentialite"
     at.run()
     assert not at.exception
     assert at.subheader[0].value == "Confidentialité"
     text = all_markdown(at)
-    assert "nom" in text and "adresse e-mail" in text and "chiffrées" in text
+    assert "Code de la classe" in text and "code personnel" in text and "chiffrées" in text
     assert "wealthwithlani@gmail.com" in text
     assert "?page=confidentialite" in all_markdown(AppTest.from_file(APP).run())  # lien en bas de l'accueil

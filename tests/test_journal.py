@@ -16,7 +16,7 @@ from stock_grader.journal import (
     is_valid_key,
     positions,
 )
-from stock_grader.journal_store import MemoryStore, email_allowed, parse_allowed, split_token
+from stock_grader.journal_store import MemoryStore, new_code, normalize_code, split_token
 
 KEY = JournalCipher.new_key()
 
@@ -70,20 +70,21 @@ def test_encryption_roundtrip_and_anonymous_owner():
     assert is_valid_key(KEY) and not is_valid_key("pas-une-cle")
 
 
-def test_allow_list_accepts_addresses_and_whole_domains():
-    allowed = parse_allowed(["E-mail", "Ana@Lycee.fr", "", "@ecole.fr"])
-    assert allowed == {"ana@lycee.fr", "@ecole.fr"}
-    assert email_allowed("ANA@lycee.fr", allowed)
-    assert email_allowed("tom@ecole.fr", allowed)
-    assert not email_allowed("tom@gmail.com", allowed)
+def test_codes_are_readable_and_compared_loosely():
+    code = new_code()
+    assert code.startswith("ORA-") and len(code) == 13
+    assert not set(code[4:].replace("-", "")) & set("01OIL")  # pas de caractères ambigus
+    assert normalize_code(" ora 7k3p-q9xd ") == normalize_code("ORA-7K3P-Q9XD") == "ORA7K3PQ9XD"
+    assert new_code() != new_code()
 
 
 def test_memory_store_keeps_each_student_separate():
-    store = MemoryStore(JournalCipher(KEY), {"a@x.fr", "b@x.fr"})
-    store.save("a@x.fr", [trade(BUY, 1, 10)])
-    assert store.load("a@x.fr")[0].quantity == 1
-    assert store.load("b@x.fr") == []
-    assert all("a@x.fr" not in owner for owner in store.rows)
+    store = MemoryStore(JournalCipher(KEY), "CLASSE-TEST")
+    store.save("ORAAAAABBBB", [trade(BUY, 1, 10)])
+    assert store.has_journal("ORAAAAABBBB") and not store.has_journal("ORACCCCDDDD")
+    assert store.load("ORAAAAABBBB")[0].quantity == 1
+    assert store.load("ORACCCCDDDD") == []
+    assert all("ORAAAAABBBB" not in owner for owner in store.rows)  # identifiant anonymisé
 
 
 def test_long_journals_are_split_across_cells():
@@ -137,32 +138,31 @@ class FakeBook:
         return self.tabs[title]
 
 
-def sheet_store(allowed_rows):
-    from stock_grader.journal_store import ALLOWED_TAB, JOURNAL_TAB, SheetStore
+def sheet_store(tabs):
+    from stock_grader.journal_store import SheetStore
 
     store = SheetStore.__new__(SheetStore)  # sans connexion Google
     store.cipher = JournalCipher(KEY)
-    store.book = FakeBook({ALLOWED_TAB: FakeWorksheet(allowed_rows), JOURNAL_TAB: FakeWorksheet()})
+    store.book = FakeBook(tabs)
     return store
 
 
 def test_sheet_store_saves_updates_and_shrinks_rows():
-    store = sheet_store([["email"], ["ana@lycee.fr"], ["@ecole.fr"]])
-    assert store.allowed() == {"ana@lycee.fr", "@ecole.fr"}
-    many = [trade(BUY, 1, 10 + i, reason_day) for i, reason_day in enumerate([1] * 400)]
+    store = sheet_store({"Acces": FakeWorksheet([["code_de_la_classe"], ["LVLUP2026"]])})
+    assert store.class_code() == "LVLUP2026"  # code choisi par l'enseignante, conservé
     import secrets
 
-    many = [replace(t, reason=secrets.token_hex(150)) for t in many]  # texte peu compressible
-    store.save("ana@lycee.fr", many)
+    many = [replace(trade(BUY, 1, 10 + i), reason=secrets.token_hex(150)) for i in range(400)]  # peu compressible
+    store.save("ORAAAAABBBB", many)
     sheet = store.book.worksheet("Journaux")
     assert sheet.rows[0] == ["identifiant", "mis_a_jour", "donnees"]
     assert len(sheet.rows[1]) > 3  # long journal découpé sur plusieurs cellules
-    assert store.load("ana@lycee.fr") == many
-    store.save("ana@lycee.fr", many[:1])  # journal raccourci : anciens morceaux effacés
+    assert store.has_journal("ORAAAAABBBB") and store.load("ORAAAAABBBB") == many
+    store.save("ORAAAAABBBB", many[:1])  # journal raccourci : anciens morceaux effacés
     assert len(sheet.rows) == 2 and sheet.rows[1][3:] == [""] * (len(sheet.rows[1]) - 3)
-    assert store.load("ana@lycee.fr") == many[:1]
-    store.save("tom@ecole.fr", [])
-    assert len(sheet.rows) == 3 and store.load("tom@ecole.fr") == []
+    assert store.load("ORAAAAABBBB") == many[:1]
+    store.save("ORACCCCDDDD", [])
+    assert len(sheet.rows) == 3 and store.load("ORACCCCDDDD") == []
 
 
 def test_service_account_json_survives_the_secrets_file_format():
@@ -175,15 +175,13 @@ def test_service_account_json_survives_the_secrets_file_format():
     assert parsed["private_key"].count("\n") == 3
 
 
-def test_blank_sheet_gets_its_two_tabs_created_automatically():
-    from stock_grader.journal_store import SheetStore
-
-    store = SheetStore.__new__(SheetStore)
-    store.cipher = JournalCipher(KEY)
-    store.book = FakeBook({"Sheet1": FakeWorksheet()})  # feuille vide, telle que créée par l'enseignante
-    assert store.allowed() == set()  # personne n'est autorisé tant que la liste est vide
-    assert store.book.tabs["Eleves_autorises"].rows == [["email"]]
-    store.save("ana@lycee.fr", [trade(BUY, 1, 10)])
+def test_blank_sheet_gets_its_tabs_and_a_class_code_automatically():
+    store = sheet_store({"Sheet1": FakeWorksheet()})  # feuille vide, telle que créée par l'enseignante
+    code = store.class_code()
+    assert code.startswith("CLASSE-")
+    assert store.book.tabs["Acces"].rows == [["code_de_la_classe"], [code]]
+    assert store.class_code() == code  # écrit une seule fois, puis relu
+    assert not store.has_journal("ORAAAAABBBB")
+    store.save("ORAAAAABBBB", [trade(BUY, 1, 10)])
     assert store.book.tabs["Journaux"].rows[0] == ["identifiant", "mis_a_jour", "donnees"]
-    assert store.load("ana@lycee.fr")[0].quantity == 1
-
+    assert store.load("ORAAAAABBBB")[0].quantity == 1

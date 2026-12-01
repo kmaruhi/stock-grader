@@ -105,45 +105,48 @@ def test_notion_client_pages_through_results_and_reads_bodies():
     assert analyses[2].body == "Analyse CRCL" and analyses[0].body == ""
 
 
-# --- Page réservée aux élèves -------------------------------------------------------
+# --- Page réservée aux élèves (code de la classe) ------------------------------------
 
-STUDENT = "eleve@lycee.fr"
+CLASS_CODE = "LVLUP-2026"
 
 
 @pytest.fixture
 def student(monkeypatch):
-    memory = MemoryStore(JournalCipher(JournalCipher.new_key()), {STUDENT})
+    memory = MemoryStore(JournalCipher(JournalCipher.new_key()), CLASS_CODE)
     monkeypatch.setattr(journal_page, "journal_store", lambda: memory)
-    monkeypatch.setattr(journal_page, "login_configured", lambda: True)
     monkeypatch.setattr(journal_page, "quote", lambda ticker: (50.0, "USD"))
     monkeypatch.setattr(analyses_page, "history", lambda ticker: [(date(2026, 1, 1), 40.0), (date(2026, 11, 27), 50.0)])
-    original_email, original_loader = journal_page.current_email, analyses_page.load_analyses
+    original_loader = analyses_page.load_analyses
     yield
-    journal_page.current_email, analyses_page.load_analyses = original_email, original_loader
+    analyses_page.load_analyses = original_loader
 
 
-def open_analyses(email, analyses):
-    journal_page.current_email = lambda: email
+def open_analyses(code, analyses):
     analyses_page.load_analyses = lambda: analyses
     at = AppTest.from_file(APP, default_timeout=30)
     at.query_params["page"] = "analyses"
-    return at.run()
+    at.run()
+    if code is not None:
+        next(t for t in at.text_input if t.label == "Code de la classe").input(code)
+        next(b for b in at.button if b.label == "Entrer").click().run()
+    return at
 
 
-def test_analyses_require_login(student):
+def test_analyses_require_the_class_code(student):
     at = open_analyses(None, [analysis_from_page(p) for p in api_pages()])
     assert at.subheader[0].value == "Les analyses de Lani"
-    assert any(b.label == "Se connecter avec Google" for b in at.button)
+    assert any(t.label == "Code de la classe" for t in at.text_input)
     assert "an-tick" not in "\n".join(m.value for m in at.markdown)
 
 
-def test_unknown_student_is_refused(student):
-    at = open_analyses("intrus@gmail.com", [analysis_from_page(p) for p in api_pages()])
-    assert "Accès réservé aux élèves inscrits" in at.warning[0].value
+def test_wrong_class_code_is_refused(student):
+    at = open_analyses("pas-le-bon", [analysis_from_page(p) for p in api_pages()])
+    assert "Code incorrect" in at.error[0].value
+    assert "an-tick" not in "\n".join(m.value for m in at.markdown)
 
 
 def test_student_sees_every_analysis_with_levels_and_filters(student):
-    at = open_analyses(STUDENT, [analysis_from_page(p) for p in api_pages()])
+    at = open_analyses(CLASS_CODE, [analysis_from_page(p) for p in api_pages()])
     assert not at.exception
     md = "\n".join(m.value for m in at.markdown)
     for ticker in ("TEM", "GRAB", "CRCL", "HOOD", "GFI", "PGNY"):
@@ -160,5 +163,5 @@ def test_student_sees_every_analysis_with_levels_and_filters(student):
 
 
 def test_notion_not_configured_yet(student):
-    at = open_analyses(STUDENT, None)
+    at = open_analyses(CLASS_CODE, None)
     assert "Les analyses arrivent bientôt" in at.info[0].value

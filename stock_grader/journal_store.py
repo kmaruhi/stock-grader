@@ -1,8 +1,8 @@
 """Stockage des journaux : feuille Google (en ligne) ou mémoire (tests, essais locaux).
 
-Feuille Google, deux onglets :
-- « Eleves_autorises » : colonne A = adresses e-mail autorisées (ligne 1 = titre).
-  Une ligne « @monlycee.fr » autorise toutes les adresses de ce domaine.
+Feuille Google, deux onglets (créés automatiquement s'ils n'existent pas) :
+- « Acces » : cellule A2 = code de la classe (un seul pour tous les élèves). Créé par le site
+  au premier usage ; l'enseignante peut le remplacer par le code de son choix.
 - « Journaux » : une ligne par élève = identifiant anonyme, date de mise à jour,
   puis le journal chiffré, découpé en morceaux (une cellule Google accepte 50 000 caractères).
 """
@@ -12,23 +12,31 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Protocol
 
+import secrets
+
 from .journal import JournalCipher, Trade
 
-ALLOWED_TAB = "Eleves_autorises"
 JOURNAL_TAB = "Journaux"
 JOURNAL_HEADER = ["identifiant", "mis_a_jour", "donnees"]
 CHUNK = 45_000
 
 
-def email_allowed(email: str, allowed: set[str]) -> bool:
-    email = email.strip().lower()
-    domain = "@" + email.split("@")[-1] if "@" in email else None
-    return email in allowed or (domain is not None and domain in allowed)
+ACCESS_TAB = "Acces"
+ACCESS_HEADER = ["code_de_la_classe"]
+# Sans 0/O ni 1/I/L : un code recopié à la main reste sans ambiguïté.
+CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+MIN_PERSONAL_CODE = 8  # caractères (hors tirets et espaces) pour un code personnel choisi
 
 
-def parse_allowed(values: list[str]) -> set[str]:
-    """Adresses (ou « @domaine ») de la colonne A, sans le titre ni les lignes vides."""
-    return {v.strip().lower() for v in values if "@" in (v or "")}
+def new_code(prefix: str = "ORA") -> str:
+    """Code aléatoire, ex. ORA-7K3P-Q9XD (31^8 ≈ 850 milliards de possibilités)."""
+    part = lambda: "".join(secrets.choice(CODE_ALPHABET) for _ in range(4))  # noqa: E731
+    return f"{prefix}-{part()}-{part()}"
+
+
+def normalize_code(text: str) -> str:
+    """Code comparé sans tirets, espaces ni majuscules : « ora 7k3p-q9xd » = « ORA-7K3P-Q9XD »."""
+    return "".join(c for c in (text or "").upper() if c.isalnum())
 
 
 def split_token(token: str) -> list[str]:
@@ -36,27 +44,33 @@ def split_token(token: str) -> list[str]:
 
 
 class JournalStore(Protocol):
-    def allowed(self) -> set[str]: ...
-    def load(self, email: str) -> list[Trade]: ...
-    def save(self, email: str, trades: list[Trade]) -> None: ...
+    def class_code(self) -> str: ...  # code de la classe, tel qu'écrit dans la feuille
+    def has_journal(self, owner: str) -> bool: ...
+    def load(self, owner: str) -> list[Trade]: ...
+    def save(self, owner: str, trades: list[Trade]) -> None: ...
 
 
 class MemoryStore:
     """Même comportement que la feuille Google (chiffrement compris), en mémoire."""
 
-    def __init__(self, cipher: JournalCipher, allowed: set[str] | None = None):
+    def __init__(self, cipher: JournalCipher, class_code: str = ""):
         self.cipher = cipher
-        self._allowed = {a.lower() for a in (allowed or set())}
+        self.code = class_code
         self.rows: dict[str, list[str]] = {}  # identifiant -> morceaux chiffrés
 
-    def allowed(self) -> set[str]:
-        return set(self._allowed)
+    def class_code(self) -> str:
+        if not self.code:
+            self.code = new_code("CLASSE")
+        return self.code
 
-    def load(self, email: str) -> list[Trade]:
-        return self.cipher.decrypt("".join(self.rows.get(self.cipher.owner_id(email), [])))
+    def has_journal(self, owner: str) -> bool:
+        return self.cipher.owner_id(owner) in self.rows
 
-    def save(self, email: str, trades: list[Trade]) -> None:
-        self.rows[self.cipher.owner_id(email)] = split_token(self.cipher.encrypt(trades))
+    def load(self, owner: str) -> list[Trade]:
+        return self.cipher.decrypt("".join(self.rows.get(self.cipher.owner_id(owner), [])))
+
+    def save(self, owner: str, trades: list[Trade]) -> None:
+        self.rows[self.cipher.owner_id(owner)] = split_token(self.cipher.encrypt(trades))
 
 
 class SheetStore:
@@ -87,8 +101,17 @@ class SheetStore:
             ws.update(range_name="A1:C1", values=[JOURNAL_HEADER])
         return ws
 
-    def allowed(self) -> set[str]:
-        return parse_allowed(self._tab(ALLOWED_TAB, ["email"]).col_values(1))
+    def class_code(self) -> str:
+        ws = self._tab(ACCESS_TAB, ACCESS_HEADER)
+        values = ws.col_values(1)
+        code = values[1].strip() if len(values) > 1 else ""
+        if not code:
+            code = new_code("CLASSE")
+            ws.update(range_name="A2", values=[[code]])
+        return code
+
+    def has_journal(self, owner: str) -> bool:
+        return self._row_of(self._journal_sheet(), self.cipher.owner_id(owner)) is not None
 
     def _row_of(self, ws, owner: str) -> int | None:
         for index, value in enumerate(ws.col_values(1), start=1):
@@ -96,18 +119,18 @@ class SheetStore:
                 return index
         return None
 
-    def load(self, email: str) -> list[Trade]:
+    def load(self, owner: str) -> list[Trade]:
         ws = self._journal_sheet()
-        row = self._row_of(ws, self.cipher.owner_id(email))
+        row = self._row_of(ws, self.cipher.owner_id(owner))
         if row is None:
             return []
         return self.cipher.decrypt("".join(ws.row_values(row)[2:]))
 
-    def save(self, email: str, trades: list[Trade]) -> None:
+    def save(self, owner: str, trades: list[Trade]) -> None:
         import gspread.utils
 
         ws = self._journal_sheet()
-        owner = self.cipher.owner_id(email)
+        owner = self.cipher.owner_id(owner)  # empreinte anonyme du code personnel
         chunks = split_token(self.cipher.encrypt(trades))
         stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
         row = self._row_of(ws, owner)
