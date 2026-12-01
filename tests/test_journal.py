@@ -126,7 +126,15 @@ class FakeBook:
         self.tabs = tabs
 
     def worksheet(self, name):
+        import gspread
+
+        if name not in self.tabs:
+            raise gspread.WorksheetNotFound(name)
         return self.tabs[name]
+
+    def add_worksheet(self, title, rows, cols):
+        self.tabs[title] = FakeWorksheet()
+        return self.tabs[title]
 
 
 def sheet_store(allowed_rows):
@@ -165,3 +173,17 @@ def test_service_account_json_survives_the_secrets_file_format():
     secrets_text = "[journal]\nservice_account_json = '''\n" + json.dumps(account, indent=2) + "\n'''\n"
     parsed = json.loads(tomllib.loads(secrets_text)["journal"]["service_account_json"])
     assert parsed["private_key"].count("\n") == 3
+
+
+def test_blank_sheet_gets_its_two_tabs_created_automatically():
+    from stock_grader.journal_store import SheetStore
+
+    store = SheetStore.__new__(SheetStore)
+    store.cipher = JournalCipher(KEY)
+    store.book = FakeBook({"Sheet1": FakeWorksheet()})  # feuille vide, telle que créée par l'enseignante
+    assert store.allowed() == set()  # personne n'est autorisé tant que la liste est vide
+    assert store.book.tabs["Eleves_autorises"].rows == [["email"]]
+    store.save("ana@lycee.fr", [trade(BUY, 1, 10)])
+    assert store.book.tabs["Journaux"].rows[0] == ["identifiant", "mis_a_jour", "donnees"]
+    assert store.load("ana@lycee.fr")[0].quantity == 1
+
