@@ -144,3 +144,14 @@ def test_nav_switches_between_grading_and_journal(store):
     assert at.text_input[0].label == "Société ou symbole"
     at.segmented_control[0].set_value("Mon journal").run()
     assert at.subheader[0].value == "Mon journal d'investissement"
+
+
+def test_class_code_chosen_in_the_secrets_wins_and_keeps_its_leading_zero(store, monkeypatch):
+    monkeypatch.setattr(journal_page, "_secret_section", lambda name: {"class_code": "012345"})
+    at = enter_class_code(open_journal(), CLASS_CODE)  # le code de la feuille ne marche plus
+    assert "Code incorrect" in at.error[0].value
+    at = enter_class_code(open_journal(), "012345")
+    assert any(t.label == "Mon code personnel" for t in at.text_input)
+    at = enter_class_code(open_journal(), "12345")  # sans le 0 : refusé
+    assert "Code incorrect" in at.error[0].value
+

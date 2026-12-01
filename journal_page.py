@@ -74,8 +74,13 @@ def journal_store() -> JournalStore | None:
 
 @st.cache_data(ttl=60, show_spinner=False)
 def _class_code(_store: JournalStore, store_id: int) -> str:
-    # Relu toutes les minutes : un nouveau code tapé dans la feuille est vite pris en compte.
-    return _store.class_code()
+    """Code de la classe : celui des Secrets (class_code) s'il existe, sinon celui de la feuille.
+
+    Dans les Secrets, un code comme « 012345 » reste tel quel ; dans Google Sheets, le 0
+    initial disparaîtrait. Relu toutes les minutes : un nouveau code est vite pris en compte.
+    """
+    chosen = str((_secret_section("journal") or {}).get("class_code") or "").strip()
+    return chosen or _store.class_code()
 
 
 @st.cache_data(ttl=15 * 60, show_spinner=False)

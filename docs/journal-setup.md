@@ -44,7 +44,12 @@ encryption_key = "the long random key from the file Claude prepared"
 service_account_json = '''
 the whole content of the robot's .json file
 '''
+class_code = "your class code"   # optional, e.g. "012345"
 ```
+
+If `class_code` is set here, it is the class code (the `Acces` tab of the Sheet is then ignored).
+Keep the quotes, so a code starting with 0 keeps its 0. To change the code later, edit this
+line and Save. Never write the real code in this repository: it is public.
 
 ⚠️ **Keep a copy of `encryption_key` somewhere safe.** If it is lost or changed, every journal
 becomes unreadable. Never change it once students have journals.
