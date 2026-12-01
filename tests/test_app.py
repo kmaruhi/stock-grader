@@ -116,7 +116,9 @@ def test_grade_and_questions_displayed():
     md = all_markdown(at)
     assert at.subheader[0].value == "Apple Inc. `AAPL`"  # nom de la société à côté du ticker
     # Note dans un anneau fin, couleur ocre pour C (thème clair), 3 critères sur 5.
-    assert "--sg-grade:#a8823a" in md and "aria-label='Note C'>C</div>" in md
+    assert "--sg-grade:#a8823a" in md and "aria-label='Note C'" in md and "<span>C</span>" in md
+    # Anneau rempli aux 3/5 : il reste 2/5 du cercle (289,03 × 0,4) à « vide ».
+    assert "--sg-offset:115.61" in md
     assert "3 critères validés sur 5" in md
     # Titres courts, périodes comparées sous le titre, montants à droite.
     assert "Chiffre d&#x27;affaires en hausse (global)" in md
@@ -219,10 +221,21 @@ def test_second_search_shows_new_ticker_immediately():
     assert at.subheader[0].value == "Apple Inc. `AAPL`"
 
 
-def test_report_link_under_result_with_ticker_in_subject():
-    md = all_markdown(run("AAPL"))
-    assert "[Signaler un problème](mailto:wealthwithlani@gmail.com?subject=" in md
-    assert "AAPL" in md.split("subject=")[1]
+def test_footer_on_every_page_with_privacy_and_report_link():
+    footer = next(m.value for m in run("AAPL").markdown if m.value.startswith("<footer"))
+    assert "LVLUP with Lani" in footer and "?page=confidentialite" in footer
+    assert "mailto:wealthwithlani@gmail.com?subject=" in footer and "AAPL" in footer.split("subject=")[1]
+    for page in ("journal", "analyses", "confidentialite"):
+        at = AppTest.from_file(APP, default_timeout=30)
+        at.query_params["page"] = page
+        assert any(m.value.startswith("<footer") for m in at.run().markdown)
+
+
+def test_example_suggestions_open_a_grade():
+    at = AppTest.from_file(APP, default_timeout=30).run()
+    at.pills(key="examples").set_value("Apple").run()
+    assert not at.exception
+    assert at.subheader[0].value == "Apple Inc. `AAPL`"
 
 
 def test_report_link_hidden_when_not_configured(tmp_path):

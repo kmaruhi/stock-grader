@@ -108,10 +108,16 @@ h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; fo
 
 /* Note : anneau fin et sobre */
 .sg-grade {display:flex; align-items:center; gap:1.4rem; margin:.75rem 0 1.5rem;}
-.sg-ring {flex:0 0 auto; width:5.5rem; height:5.5rem; border-radius:50%;
-          border:1.5px solid var(--sg-grade); color:var(--sg-grade);
-          display:flex; align-items:center; justify-content:center;
-          font-family:'Cormorant Garamond',serif; font-weight:500; font-size:3.4rem; line-height:1;}
+.sg-ring {flex:0 0 auto; position:relative; width:5.5rem; height:5.5rem; color:var(--sg-grade);
+          display:flex; align-items:center; justify-content:center;}
+.sg-ring svg {position:absolute; inset:0; width:100%; height:100%; transform:rotate(-90deg);}
+.sg-ring circle {fill:none; stroke-width:3;}
+.sg-ring .track {stroke:var(--sg-line);}
+.sg-ring .arc {stroke:var(--sg-grade); stroke-linecap:round; stroke-dasharray:289.03;
+               stroke-dashoffset:var(--sg-offset); animation:sgRing 1.1s cubic-bezier(.22,.8,.3,1) both .15s;}
+.sg-ring span {font-family:'Cormorant Garamond',serif; font-weight:500; font-size:3.4rem; line-height:1;
+               animation:sgFade .6s ease both;}
+@keyframes sgRing {from {stroke-dashoffset:289.03;}}
 .sg-eyebrow {font-size:.72rem; letter-spacing:.22em; text-transform:uppercase; opacity:.6;}
 .sg-grade-main {font-family:'Cormorant Garamond',serif; font-size:1.55rem; font-weight:500; line-height:1.25;}
 .sg-grade-extra {font-size:.85rem; opacity:.75;}
@@ -149,7 +155,8 @@ h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; fo
 .sg-cmp-head {display:grid; grid-template-columns:1fr 1fr; gap:.75rem; margin:.5rem 0 1rem;}
 .sg-cmp-card {border:1px solid var(--sg-line); border-radius:1rem; background:var(--sg-card);
               padding:1rem .75rem; text-align:center; display:flex; flex-direction:column; align-items:center; gap:.35rem;}
-.sg-ring.small {width:3.6rem; height:3.6rem; font-size:2.2rem;}
+.sg-ring.small {width:3.6rem; height:3.6rem;}
+.sg-ring.small span {font-size:2.2rem;}
 .sg-cmp-name {font-family:'Cormorant Garamond',serif; font-size:1.2rem; font-weight:500; line-height:1.15;}
 .sg-cmp-tick {font-size:.72rem; letter-spacing:.14em; border:1px solid var(--sg-line-strong);
               border-radius:999px; padding:.1rem .6rem;}
@@ -170,6 +177,45 @@ h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; fo
 [data-testid="stElementContainer"]:has([data-testid="stButtonGroup"]) {display:flex; justify-content:center; width:100%;}
 [data-testid="stButtonGroup"] {width:auto !important;}
 @media (max-width:640px) {[data-testid="stButtonGroup"] button {padding-left:.7rem !important; padding-right:.7rem !important;}}
+/* Apparition douce des résultats et cartes */
+@keyframes sgFade {from {opacity:0; transform:translateY(6px);} to {opacity:1; transform:none;}}
+.sg-grade, .sg-list, .sg-card, .sg-cmp-card, .sg-hint, .sg-chart-title, .an-level,
+[data-testid="stVegaLiteChart"], [data-testid="stVerticalBlockBorderWrapper"] {animation:sgFade .5s ease both;}
+.sg-item {animation:sgFade .45s ease both;}
+.sg-item:nth-child(2) {animation-delay:.05s;} .sg-item:nth-child(3) {animation-delay:.1s;}
+.sg-item:nth-child(4) {animation-delay:.15s;} .sg-item:nth-child(5) {animation-delay:.2s;}
+/* Survol : léger relief */
+.sg-item, .sg-cmp-card, .an-level, .sg-card {transition:background-color .2s ease, transform .2s ease, box-shadow .2s ease;}
+.sg-item:hover {background:var(--sg-card);}
+.sg-cmp-card:hover, .an-level:hover, .sg-card:hover {transform:translateY(-2px); box-shadow:0 6px 18px rgba(0,0,0,.06);}
+.stButton button, .stFormSubmitButton button, .stDownloadButton button, .stLinkButton a
+  {transition:transform .15s ease, box-shadow .2s ease, background-color .2s ease;}
+.stButton button:hover, .stFormSubmitButton button:hover, .stLinkButton a:hover {transform:translateY(-1px);}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {animation:none !important; transition:none !important;}
+}
+
+/* Barre de recherche : un seul ensemble arrondi, bouton à l'intérieur */
+.st-key-search_bar {background:var(--sg-card); border:1px solid var(--sg-line-strong); border-radius:999px;
+                    padding:.3rem .3rem .3rem 1rem; margin:.25rem 0 .75rem;
+                    transition:box-shadow .2s ease, border-color .2s ease;}
+.st-key-search_bar:focus-within {border-color:var(--sg-accent); box-shadow:0 0 0 4px rgba(47,93,70,.12);}
+.st-key-search_bar [data-testid="stForm"] {border:none; padding:0;}
+.st-key-search_bar [data-testid="stHorizontalBlock"] {flex-wrap:nowrap !important; gap:.4rem;}
+.st-key-search_bar [data-testid="stColumn"] {min-width:0 !important;}
+.st-key-search_bar [data-testid="stColumn"]:last-child {flex:0 0 auto !important; width:auto !important;}
+.st-key-search_bar [data-testid="stTextInputRootElement"],
+.st-key-search_bar [data-testid="stTextInputRootElement"] *
+  {background:transparent !important; border-color:transparent !important; box-shadow:none !important;}
+.st-key-search_bar input {font-size:1rem; padding-left:.2rem;}
+.st-key-search_bar button {border-radius:999px; padding:.45rem 1.4rem;}
+[data-testid="stPills"] {margin-top:-.25rem;}
+
+/* Pied de page */
+.sg-footer {text-align:center; font-size:.78rem; opacity:.6; margin:2.5rem 0 .5rem; letter-spacing:.02em;}
+.sg-footer a {color:inherit !important; text-decoration:none;}
+.sg-footer a:hover {text-decoration:underline;}
+
 /* Cadre invisible qui écrit la mémoire du navigateur (cookies) : sans espace à l'écran. */
 [data-testid="stElementContainer"]:has(iframe[height="0"]) {display:none;}
 .sg-card {display:flex; align-items:center; justify-content:space-between; gap:1rem; background:var(--sg-card);
@@ -274,6 +320,26 @@ def _escape_md(text: str) -> str:
     return re.sub(r"([\\`*_{}\[\]<>()#+!|$~])", r"\\\1", text)
 
 
+RING_CIRCUMFERENCE = 289.03  # 2π × 46 (rayon du cercle dans un carré de 100)
+
+
+def ring_html(letter: str, fraction: float, small: bool = False) -> str:
+    """Anneau de note : la lettre au centre, l'arc se remplit selon la part de critères validés."""
+    fraction = min(max(fraction, 0.0), 1.0)
+    offset = RING_CIRCUMFERENCE * (1 - fraction)
+    return (
+        f"<div class='sg-ring{' small' if small else ''}' aria-label='Note {letter}'>"
+        "<svg viewBox='0 0 100 100' aria-hidden='true'>"
+        "<circle class='track' cx='50' cy='50' r='46'/>"
+        f"<circle class='arc' cx='50' cy='50' r='46' style='--sg-offset:{offset:.2f}'/>"
+        f"</svg><span>{letter}</span></div>"
+    )
+
+
+def _fraction(result: GradeResult) -> float:
+    return result.yes_count / result.answered_count if result.answered_count else 0.0
+
+
 def render_grade(result: GradeResult, theme: str = "light") -> None:
     color = GRADE_COLORS[theme].get(result.letter, GRADE_COLORS[theme][None])
     letter = result.letter or "?"
@@ -284,7 +350,7 @@ def render_grade(result: GradeResult, theme: str = "light") -> None:
     dots = "".join(f"<span class='{ANSWER_CLASSES[q.answer]}'></span>" for q in result.questions)
     st.markdown(
         f"<div class='sg-grade' style='--sg-grade:{color}'>"
-        f"<div class='sg-ring' aria-label='Note {letter}'>{letter}</div>"
+        f"{ring_html(letter, _fraction(result))}"
         f"<div><div class='sg-eyebrow'>Note</div><div class='sg-grade-main'>{main}</div>"
         f"{extra_html}<div class='sg-dots' title='Oui = point plein'>{dots}</div></div></div>",
         unsafe_allow_html=True,
@@ -543,13 +609,10 @@ def render_header(theme: str, compact: bool) -> None:
     )
 
 
-PRIVACY_LINK = "<div class='sg-hint'><a href='?page=confidentialite' target='_self'>Confidentialité</a></div>"
-
-
 def render_intro(compact: bool) -> None:
     if compact:
         st.markdown(f"<p class='sg-lead' style='margin:0'>{lines_html(LEAD)}</p>", unsafe_allow_html=True)
-    st.markdown(f"<div class='sg-disclaimer'>{lines_html(DISCLAIMER)}</div>{PRIVACY_LINK}", unsafe_allow_html=True)
+    st.markdown(f"<div class='sg-disclaimer'>{lines_html(DISCLAIMER)}</div>", unsafe_allow_html=True)
 
 
 def render_choices(query: str, choices: list[CompanyMatch], on_choose=None, key_prefix: str = "choix") -> None:
@@ -612,7 +675,36 @@ def main() -> None:
     st.set_page_config(page_title=f"{APP_NAME} · {BRAND}", page_icon=_page_icon(), layout="centered")
     theme = theme_type()
     st.markdown(CSS + theme_css(theme), unsafe_allow_html=True)
+    render_page(theme)
+    render_footer()
 
+
+EXAMPLES = {"Netflix": "NFLX", "LVMH": "MC.PA", "Apple": "AAPL"}
+
+
+def _try_example() -> None:
+    name = st.session_state.get("examples")
+    st.session_state["examples"] = None
+    if name in EXAMPLES:
+        _clear_comparison()
+        st.session_state.pop("choices", None)
+        st.session_state.pop("not_found", None)
+        _show_ticker(EXAMPLES[name])
+
+
+def render_search() -> None:
+    """Barre de recherche arrondie, bouton « Noter » à l'intérieur (même sur téléphone)."""
+    with st.container(key="search_bar"):
+        with st.form("recherche", border=False):
+            field, button = st.columns([5, 1.25], vertical_alignment="bottom", gap="small")
+            field.text_input(
+                "Société ou symbole", key="ticker_input", placeholder="Netflix, LVMH, AAPL…",
+                label_visibility="collapsed",
+            )
+            button.form_submit_button("Noter", type="primary", on_click=_submit_search, width="stretch")
+
+
+def render_page(theme: str) -> None:
     if st.query_params.get("page") == "journal":
         render_header(theme, compact=True)
         render_nav()
@@ -649,9 +741,7 @@ def main() -> None:
         st.session_state["ticker_input"] = current
     if "compare_input" not in st.session_state:
         st.session_state["compare_input"] = st.query_params.get("compare", "")
-    with st.form("recherche"):
-        st.text_input("Société ou symbole", key="ticker_input", placeholder="ex. Netflix, LVMH, AAPL, MC.PA")
-        st.form_submit_button("Noter", type="primary", on_click=_submit_search)
+    render_search()
 
     if choices:
         render_choices(*choices)
@@ -661,9 +751,9 @@ def main() -> None:
             "le symbole Yahoo Finance (ex. MC.PA pour LVMH)."
         )
     elif not current:
+        st.pills("Essayer", list(EXAMPLES), key="examples", on_change=_try_example, label_visibility="collapsed")
         st.caption(
-            "Saisissez le nom d'une société (ex. Netflix) ou son symbole Yahoo Finance "
-            "(ex. NFLX ; suffixe .PA pour Paris, .DE pour Francfort, etc.)."
+            "Nom de la société ou symbole Yahoo Finance (suffixe .PA pour Paris, .DE pour Francfort…)."
         )
     elif st.query_params.get("compare", ""):
         render_comparison(current, st.query_params["compare"], theme)
@@ -672,6 +762,20 @@ def main() -> None:
     if showing:
         st.divider()
         render_intro(compact=True)
+
+
+def render_footer() -> None:
+    """Pied de page de toutes les pages : marque, confidentialité, signalement."""
+    current = st.query_params.get("ticker", "")
+    compare = st.query_params.get("compare", "")
+    link = report_link(f"{current} / {compare}" if compare else current or None)
+    parts = [
+        f"© {date.today():%Y} {BRAND}",
+        "<a href='?page=confidentialite' target='_self'>Confidentialité</a>",
+    ]
+    if link:
+        parts.append(f"<a href='{html.escape(link, quote=True)}'>Signaler un problème</a>")
+    st.markdown(f"<footer class='sg-footer'>{' · '.join(parts)}</footer>", unsafe_allow_html=True)
 
 
 def _page_icon() -> str:
@@ -725,9 +829,6 @@ def render_result(current: str, theme: str = "light") -> None:
     info_col.caption(
         f"Données Yahoo Finance récupérées le {fetched_at:%d/%m/%Y à %H:%M} UTC. {cache_info}"
     )
-    link = report_link(current)
-    if link:
-        st.markdown(f"Un résultat vous semble faux ? [Signaler un problème]({link})")
     if button_col.button("Actualiser", help="Ignorer le cache et interroger de nouveau Yahoo Finance"):
         fetch_data.clear(current)
         st.rerun()
@@ -739,7 +840,7 @@ def _cmp_card(result: GradeResult, data: FinancialData, theme: str) -> str:
     name = html.escape(data.company_name or data.ticker)
     return (
         f"<div class='sg-cmp-card' style='--sg-grade:{color}'>"
-        f"<div class='sg-ring small' aria-label='Note {letter}'>{letter}</div>"
+        f"{ring_html(letter, _fraction(result), small=True)}"
         f"<div class='sg-cmp-name'>{name}</div><div class='sg-cmp-tick'>{html.escape(data.ticker)}</div>"
         f"<div class='sg-cmp-crit'>{criteria_text(result.yes_count, result.answered_count)}</div></div>"
     )
@@ -834,9 +935,6 @@ def render_comparison(first: str, second: str, theme: str = "light") -> None:
 
     fetched = min(fetched_at for _, fetched_at in loaded)  # type: ignore[misc]
     st.caption(f"Données Yahoo Finance récupérées le {fetched:%d/%m/%Y à %H:%M} UTC.")
-    link = report_link(f"{first} / {second}")
-    if link:
-        st.markdown(f"Un résultat vous semble faux ? [Signaler un problème]({link})")
 
 
 main()
