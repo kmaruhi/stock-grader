@@ -201,3 +201,29 @@ def test_chart_link_is_optional_checked_and_kept_encrypted():
     assert "tradingview" not in token and cipher.decrypt(token)[0].chart == t.chart
     old = {k: v for k, v in t.to_dict().items() if k != "chart"}  # journal enregistré avant cette option
     assert Trade.from_dict(old).chart == ""
+
+
+def test_journal_size_limits_protect_the_sheet():
+    from stock_grader.journal import MAX_REASON, MAX_TRADES, check_journal_size
+
+    check_journal_size([trade(BUY, 1, 10)])
+    with pytest.raises(JournalError, match="limité"):
+        check_journal_size([replace(trade(BUY, 1, 10), reason="x" * (MAX_REASON + 1))])
+    with pytest.raises(JournalError, match="limite"):
+        check_journal_size([trade(BUY, 1, 10)] * (MAX_TRADES + 1))
+    with pytest.raises(JournalError, match="limité"):
+        check_trade([], replace(trade(BUY, 1, 10), reason="x" * (MAX_REASON + 1)))
+
+
+def test_excel_export_neutralises_formulas():
+    import io
+
+    import openpyxl
+
+    import journal_page
+
+    t = replace(trade(BUY, 1, 10), reason='=HYPERLINK("http://exemple.fr","clic")')
+    sheet = openpyxl.load_workbook(io.BytesIO(journal_page.excel_export([t])))["Opérations"]
+    header = [c.value for c in sheet[1]]
+    cell = sheet.cell(row=2, column=header.index("Pourquoi") + 1)
+    assert cell.value.startswith("'=") and cell.data_type == "s"  # texte, pas une formule

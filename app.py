@@ -621,7 +621,7 @@ def _submit_compare() -> None:
     elif choices:
         st.session_state["compare_choices"] = (query, choices)
     else:
-        st.session_state["compare_message"] = f"Aucune société trouvée pour « {query} »."
+        st.session_state["compare_message"] = f"Aucune société trouvée pour « {_escape_md(query[:120])} »."
 
 
 def _view_alone(ticker: str) -> None:
@@ -806,7 +806,7 @@ def render_page(theme: str) -> None:
         render_choices(*choices)
     elif not_found:
         st.warning(
-            f"Aucune société trouvée pour « {not_found} ». Vérifiez l'orthographe ou saisissez "
+            f"Aucune société trouvée pour « {_escape_md(not_found[:120])} ». Vérifiez l'orthographe ou saisissez "
             "le symbole Yahoo Finance (ex. MC.PA pour LVMH)."
         )
     elif not current:
@@ -853,7 +853,7 @@ SKELETON = (
 def load(ticker: str) -> tuple[FinancialData, datetime] | None:
     """Données d'une action, ou None (le message d'erreur est alors affiché)."""
     if not TICKER_PATTERN.fullmatch(ticker):
-        st.error(f"« {ticker} » n'est pas un ticker valide (lettres, chiffres et . - ^ = uniquement).")
+        st.error(f"« {_escape_md(ticker[:40])} » n'est pas un ticker valide (lettres, chiffres et . - ^ = uniquement).")
         return None
     placeholder = st.empty()
     placeholder.markdown(SKELETON, unsafe_allow_html=True)  # visible pendant le chargement
