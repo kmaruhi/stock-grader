@@ -156,7 +156,7 @@ def test_nav_switches_between_grading_and_journal(store):
     at = open_journal()
     assert at.segmented_control[0].value == "Mon journal"
     at.segmented_control[0].set_value("ORA SCORE").run()
-    assert not at.exception and "page" not in at.query_params
+    assert not at.exception and at.query_params["page"] in ("ora", ["ora"])
     assert at.text_input[0].label == "Société ou symbole"
     at.segmented_control[0].set_value("Mon journal").run()
     assert at.subheader[0].value == "Mon journal d'investissement"
