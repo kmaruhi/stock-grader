@@ -7,6 +7,7 @@ la page indique simplement que l'espace est en cours de mise en place.
 
 from __future__ import annotations
 
+import html
 import io
 import json
 import time
@@ -26,11 +27,13 @@ from stock_grader.journal import (
     JournalError,
     Trade,
     check_trade,
+    clean_chart_link,
     format_money,
     format_quantity,
     positions,
     sort_trades,
 )
+from stock_grader.analyses import tradingview_image
 from stock_grader.journal_store import JournalStore, SheetStore, new_code, normalize_code
 from stock_grader.sources import DataSourceError
 from stock_grader.sources.yahoo import YFinanceDataSource
@@ -333,6 +336,38 @@ def render_follow_up(trades: list[Trade], grade_of: Callable[[str], tuple[str | 
         )
     else:
         st.caption("Toutes tes positions sont vendues.")
+    render_my_charts(trades, book)
+
+
+def latest_charts(trades: list[Trade], book: dict) -> list[tuple[str, str]]:
+    """Dernier graphique de chaque position encore détenue : [(nom affiché, lien)]."""
+    charts: dict[str, str] = {}
+    for t in sort_trades(trades):
+        if t.chart:
+            charts[t.ticker] = t.chart
+    return [
+        (f"{book[ticker].name} ({ticker})", link)
+        for ticker, link in charts.items()
+        if ticker in book and book[ticker].is_open
+    ]
+
+
+def render_my_charts(trades: list[Trade], book: dict) -> None:
+    charts = latest_charts(trades, book)
+    if not charts:
+        st.caption("Astuce : ajoute le lien de ton graphique TradingView à une opération pour le retrouver ici.")
+        return
+    st.markdown("<div class='sg-section'>Mes graphiques</div>", unsafe_allow_html=True)
+    for label, link in charts:
+        with st.expander(f"Voir mon graphique · {label}"):
+            image = tradingview_image(link)
+            if image:
+                st.image(image, width="stretch")
+            st.markdown(
+                f"<div class='sg-hint'><a href='{html.escape(link, quote=True)}' target='_blank'>"
+                "Ouvrir le graphique ↗</a></div>",
+                unsafe_allow_html=True,
+            )
 
 
 def _pick(symbol: str) -> None:
@@ -400,8 +435,18 @@ def render_add_form(
             "Pourquoi cette opération ?",
             placeholder="ex. CA et Free Cash Flow en hausse depuis 3 ans, note A ; je vise le long terme.",
         )
+        chart = st.text_input(
+            "Lien de mon graphique TradingView (facultatif)",
+            placeholder="https://www.tradingview.com/x/…/",
+            help="Sur TradingView : icône appareil photo → « Copier le lien ». Un lien vers une image marche aussi.",
+        )
         submitted = st.form_submit_button("Enregistrer l'opération", type="primary")
     if not submitted:
+        return
+    try:
+        chart_link = clean_chart_link(chart)
+    except JournalError as exc:
+        st.error(str(exc))
         return
     trade = Trade(
         date=when,
@@ -414,6 +459,7 @@ def render_add_form(
         currency=(devise or currency or "USD").upper(),
         reason=reason.strip(),
         grade=grade,
+        chart=chart_link,
     )
     try:
         check_trade(trades, trade)
@@ -437,6 +483,7 @@ def history_frame(trades: list[Trade]) -> pd.DataFrame:
                 "Devise": t.currency,
                 "Note à la saisie": t.grade or "",
                 "Pourquoi": t.reason,
+                "Graphique": t.chart,
             }
             for t in sort_trades(trades)
         ]
@@ -487,25 +534,30 @@ def render_history(store: JournalStore, owner: str, trades: list[Trade]) -> None
             "Prix unitaire": st.column_config.NumberColumn("Prix unitaire", min_value=0.0, format="localized"),
             "Frais": st.column_config.NumberColumn("Frais", min_value=0.0, format="localized"),
             "Pourquoi": st.column_config.TextColumn("Pourquoi", width="large"),
+            "Graphique": st.column_config.LinkColumn(
+                "Graphique", help="Lien TradingView (facultatif)", display_text="Voir ↗", width="small"
+            ),
         },
     )
     left, right = st.columns(2)
     if left.button("Enregistrer les modifications", type="primary", width="stretch"):
-        updated = []
-        for trade, (_, row) in zip(ordered, edited.iterrows()):
-            if row["Supprimer"]:
-                continue
-            updated.append(
-                replace(
-                    trade,
-                    date=pd.Timestamp(row["Date"]).date(),
-                    quantity=float(row["Quantité"]),
-                    price=float(row["Prix unitaire"]),
-                    fees=float(row["Frais"] or 0.0),
-                    reason=str(row["Pourquoi"] or "").strip(),
-                )
-            )
         try:
+            updated = []
+            for trade, (_, row) in zip(ordered, edited.iterrows()):
+                if row["Supprimer"]:
+                    continue
+                link = row["Graphique"]
+                updated.append(
+                    replace(
+                        trade,
+                        date=pd.Timestamp(row["Date"]).date(),
+                        quantity=float(row["Quantité"]),
+                        price=float(row["Prix unitaire"]),
+                        fees=float(row["Frais"] or 0.0),
+                        reason=str(row["Pourquoi"] or "").strip(),
+                        chart=clean_chart_link("" if link is None or pd.isna(link) else str(link)),
+                    )
+                )
             if any(t.quantity <= 0 or t.price <= 0 for t in updated):
                 raise JournalError("Quantités et prix doivent être supérieurs à 0.")
             positions(updated)
