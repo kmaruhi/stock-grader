@@ -104,7 +104,9 @@ def test_initial_page_in_french():
     at = AppTest.from_file(APP).run()
     assert not at.exception
     md = all_markdown(at)
-    assert "<div class='sg-h1'>ORA SCORE</div>" in md
+    assert "<div class='sg-h1'>LVLUP INVEST</div>" in md  # programme de mentorat
+    assert "élèves du programme LVLUP\u00a0INVEST." in md  # espace insécable : « LVLUP INVEST » reste sur une ligne
+    assert at.segmented_control[0].options == ["ORA SCORE", "Mon journal", "Les analyses de Lani"]
     assert "LVLUP with Lani" in md and "data:image/png;base64," in md  # logo de la marque
     assert at.text_input[0].label == "Société ou symbole"
     assert "ne constitue pas un conseil en investissement" in md
@@ -231,11 +233,10 @@ def test_footer_on_every_page_with_privacy_and_report_link():
         assert any(m.value.startswith("<footer") for m in at.run().markdown)
 
 
-def test_example_suggestions_open_a_grade():
+def test_home_page_has_no_example_shortcuts():
     at = AppTest.from_file(APP, default_timeout=30).run()
-    at.pills(key="examples").set_value("Apple").run()
     assert not at.exception
-    assert at.subheader[0].value == "Apple Inc. `AAPL`"
+    assert not at.pills
 
 
 def test_report_link_hidden_when_not_configured(tmp_path):
@@ -302,7 +303,7 @@ def test_result_comes_before_intro_but_home_page_starts_with_it():
     grade_index = next(i for i, m in enumerate(md) if "aria-label='Note C'" in m)
     intro_index = next(i for i, m in enumerate(md) if "La santé financière d’une entreprise" in m)
     disclaimer_index = next(i for i, m in enumerate(md) if "conseil en investissement" in m)
-    assert grade_index < intro_index < disclaimer_index
+    assert grade_index < intro_index <= disclaimer_index
 
 
 def app_functions():
@@ -338,7 +339,7 @@ def test_intro_and_disclaimer_are_split_into_lines():
     assert (
         "<span class='sg-line'>La santé financière d’une entreprise notée de A à F,</span> "
         "<span class='sg-line'>à partir de 5 questions sur son chiffre d’affaires et son Free Cash Flow.</span> "
-        "<span class='sg-line'>Données Yahoo Finance.</span>" in md
+        "<span class='sg-line sg-source'>(Données Yahoo Finance)</span>" in md
     )
     assert (
         "<span class='sg-line'>Outil pédagogique : cette note ne constitue pas un conseil en investissement.</span> "

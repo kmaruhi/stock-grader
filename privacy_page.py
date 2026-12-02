@@ -12,7 +12,7 @@ CONTACT = "wealthwithlani@gmail.com"
 POLICY = f"""
 *Dernière mise à jour : 1er décembre 2026*
 
-ORA SCORE est un outil pédagogique proposé par **LVLUP with Lani** à ses élèves.
+**LVLUP INVEST** est l'espace des élèves du programme de mentorat de **LVLUP with Lani** : le noteur d'actions **ORA SCORE**, le journal d'investissement et les analyses de Lani.
 Cette page explique quelles données le site utilise et pourquoi.
 
 #### Partie publique (« Noter »)

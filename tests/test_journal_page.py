@@ -152,7 +152,7 @@ def test_selling_more_than_held_is_refused(store):
 def test_nav_switches_between_grading_and_journal(store):
     at = open_journal()
     assert at.segmented_control[0].value == "Mon journal"
-    at.segmented_control[0].set_value("Noter").run()
+    at.segmented_control[0].set_value("ORA SCORE").run()
     assert not at.exception and "page" not in at.query_params
     assert at.text_input[0].label == "Société ou symbole"
     at.segmented_control[0].set_value("Mon journal").run()

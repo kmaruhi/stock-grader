@@ -168,7 +168,7 @@ def class_access(intro: str) -> JournalStore | None:
         return store
     st.markdown(intro)
     with st.form("code_classe"):
-        typed = st.text_input("Code de la classe", placeholder="Donné par ton enseignante (groupe Telegram)")
+        typed = st.text_input("Code de la classe", placeholder="Donné par Lani (groupe Telegram)")
         submitted = st.form_submit_button("Entrer", type="primary")
     if not submitted:
         return None
@@ -189,7 +189,7 @@ def class_access(intro: str) -> JournalStore | None:
     if fails >= MAX_TRIES:
         st.session_state["code_blocked_until"] = time.time() + BLOCK_SECONDS
         st.session_state["code_fails"] = 0
-    st.error("Code incorrect. Vérifie le code de la classe donné par ton enseignante.")
+    st.error("Code incorrect. Vérifie le code de la classe donné par Lani.")
     return None
 
 
@@ -571,7 +571,7 @@ def render_history(store: JournalStore, owner: str, trades: list[Trade]) -> None
     right.download_button(
         "Télécharger en Excel",
         data=excel_export(ordered),
-        file_name=f"journal-ora-score-{date.today():%Y-%m-%d}.xlsx",
+        file_name=f"journal-lvlup-invest-{date.today():%Y-%m-%d}.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         width="stretch",
     )
