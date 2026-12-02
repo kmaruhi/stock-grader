@@ -284,9 +284,12 @@ h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; fo
 @media (pointer: coarse) {
   .st-key-nav [data-testid="stButtonGroup"] button, .stButton button, .stFormSubmitButton button,
   .stDownloadButton button, .stLinkButton a, [data-testid="stPills"] button {min-height:44px;}
+  .st-key-nav [data-testid="stButtonGroup"] button::after {bottom:.45rem;}
   .sg-why summary {padding:.45rem 0; width:auto;}
   [data-testid="stExpander"] summary {min-height:44px;}
 }
+/* Barres d'outils de Streamlit sur les graphiques et tableaux (en anglais, inutiles aux élèves) */
+[data-testid="stElementToolbar"], .vega-embed details, .vega-embed .vega-actions {display:none !important;}
 /* Champs de saisie : 16 px minimum, sinon l'iPhone zoome automatiquement sur la page */
 input, textarea, select {font-size:16px !important;}
 
