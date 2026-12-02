@@ -168,3 +168,37 @@ def test_class_code_chosen_in_the_secrets_wins_and_keeps_its_leading_zero(store,
     at = enter_class_code(open_journal(), "12345")  # sans le 0 : refusé
     assert "Code incorrect" in at.error[0].value
 
+
+
+def add_purchase(at, chart=""):
+    at.text_input(key="journal_query").input("AAPL")
+    next(b for b in at.button if b.label == "Rechercher").click().run()
+    at.number_input[0].set_value(2.0)
+    next(t for t in at.text_input if t.label.startswith("Lien de mon graphique")).input(chart)
+    next(b for b in at.button if b.label == "Enregistrer l'opération").click().run()
+    return at
+
+
+def test_purchase_with_a_tradingview_link_shows_the_chart_in_follow_up(store):
+    at = enter_class_code(open_journal())
+    owner = journal_page.normalize_code(at.code[0].value)
+    at = add_purchase(at, "https://www.tradingview.com/x/AbC123/")
+    assert not at.exception and "enregistré" in at.success[0].value
+    assert store.load(owner)[0].chart == "https://www.tradingview.com/x/AbC123/"
+    at = open_journal()  # nouvelle visite, même appareil
+    COOKIES.update({"ora_journal": owner})
+    at = enter_class_code(at)
+    assert any(e.label == "Voir mon graphique · Apple Inc. (AAPL)" for e in at.expander)
+    assert len(at.get("image")) == 1
+    assert at.data_editor[0].value.iloc[0]["Graphique"] == "https://www.tradingview.com/x/AbC123/"
+
+
+def test_invalid_chart_link_is_refused(store):
+    at = add_purchase(enter_class_code(open_journal()), "pas un lien")
+    assert "adresse web complète" in at.error[0].value
+    assert store.rows == {}
+
+
+def test_follow_up_without_charts_shows_a_tip(store):
+    at = add_purchase(enter_class_code(open_journal())).run()  # « Mon suivi » se met à jour au rechargement
+    assert "Astuce : ajoute le lien de ton graphique" in "\n".join(c.value for c in at.caption)

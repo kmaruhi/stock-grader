@@ -185,3 +185,19 @@ def test_blank_sheet_gets_its_tabs_and_a_class_code_automatically():
     store.save("ORAAAAABBBB", [trade(BUY, 1, 10)])
     assert store.book.tabs["Journaux"].rows[0] == ["identifiant", "mis_a_jour", "donnees"]
     assert store.load("ORAAAAABBBB")[0].quantity == 1
+
+
+def test_chart_link_is_optional_checked_and_kept_encrypted():
+    from stock_grader.journal import clean_chart_link
+
+    assert clean_chart_link("  ") == ""
+    assert clean_chart_link(" https://www.tradingview.com/x/AbC123/ ") == "https://www.tradingview.com/x/AbC123/"
+    for bad in ("tradingview.com/x/AbC", "javascript:alert(1)", "https://a b.fr"):
+        with pytest.raises(JournalError, match="adresse web complète"):
+            clean_chart_link(bad)
+    cipher = JournalCipher(KEY)
+    t = replace(trade(BUY, 1, 10), chart="https://www.tradingview.com/x/AbC123/")
+    token = cipher.encrypt([t])
+    assert "tradingview" not in token and cipher.decrypt(token)[0].chart == t.chart
+    old = {k: v for k, v in t.to_dict().items() if k != "chart"}  # journal enregistré avant cette option
+    assert Trade.from_dict(old).chart == ""

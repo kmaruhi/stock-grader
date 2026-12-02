@@ -37,6 +37,7 @@ class Trade:
     currency: str = "USD"
     reason: str = ""
     grade: str | None = None  # note ORA SCORE le jour de la saisie
+    chart: str = ""  # lien facultatif vers le graphique de l'élève (TradingView ou image)
     id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
 
     def to_dict(self) -> dict:
@@ -57,6 +58,7 @@ class Trade:
             currency=str(data.get("currency") or "USD"),
             reason=str(data.get("reason") or ""),
             grade=data.get("grade") or None,
+            chart=str(data.get("chart") or ""),
             id=str(data.get("id") or uuid.uuid4().hex[:12]),
         )
 
@@ -125,6 +127,19 @@ def check_trade(trades: list[Trade], new: Trade) -> None:
     if new.fees < 0:
         raise JournalError("Les frais ne peuvent pas être négatifs.")
     positions([*trades, new])
+
+
+def clean_chart_link(text: str | None) -> str:
+    """Lien de graphique facultatif : vide, ou une adresse web complète (https://…)."""
+    link = (text or "").strip()
+    if not link:
+        return ""
+    if " " in link or not link.lower().startswith(("https://", "http://")) or len(link) > 500:
+        raise JournalError(
+            "Le lien du graphique doit être une adresse web complète, par exemple "
+            "https://www.tradingview.com/x/AbC123/ (TradingView : icône appareil photo → « Copier le lien »)."
+        )
+    return link
 
 
 def format_quantity(value: float) -> str:
