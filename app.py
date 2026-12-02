@@ -49,7 +49,8 @@ GRADE_COLORS = {
 
 ASSETS = Path(__file__).parent / "assets"
 BRAND = "LVLUP with Lani"
-APP_NAME = "ORA SCORE"
+APP_NAME = "LVLUP INVEST"  # programme de mentorat de LVLUP with Lani
+GRADER_NAME = "ORA SCORE"  # le noteur d'actions (onglet « ORA SCORE »)
 
 # Textes affichés ligne par ligne (un retour à la ligne entre chaque élément).
 DISCLAIMER = (
@@ -181,7 +182,12 @@ h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; fo
 [data-testid="stElementContainer"]:has(> [data-testid="stButtonGroup"]),
 [data-testid="stElementContainer"]:has([data-testid="stButtonGroup"]) {display:flex; justify-content:center; width:100%;}
 [data-testid="stButtonGroup"] {width:auto !important;}
-@media (max-width:640px) {[data-testid="stButtonGroup"] button {padding-left:.7rem !important; padding-right:.7rem !important;}}
+@media (max-width:640px) {
+  .st-key-nav [data-testid="stButtonGroup"] div:has(> button) {flex-wrap:nowrap !important;
+    justify-content:center; gap:0 !important;}
+  .st-key-nav [data-testid="stButtonGroup"] button {padding:.35rem .4rem !important; font-size:.8rem !important;
+    white-space:nowrap; min-width:0 !important;}
+}
 /* Apparition douce des résultats et cartes */
 @keyframes sgFade {from {opacity:0; transform:translateY(6px);} to {opacity:1; transform:none;}}
 .sg-grade, .sg-list, .sg-card, .sg-cmp-card, .sg-hint, .sg-chart-title, .an-level,
@@ -421,7 +427,7 @@ def render_grade(result: GradeResult, theme: str = "light") -> None:
     st.markdown(
         f"<div class='sg-grade' style='--sg-grade:{color}'>"
         f"{ring_html(letter, _fraction(result))}"
-        f"<div><div class='sg-eyebrow'>Note</div><div class='sg-grade-main'>{main}</div>"
+        f"<div><div class='sg-eyebrow'>Note {GRADER_NAME}</div><div class='sg-grade-main'>{main}</div>"
         f"{extra_html}<div class='sg-dots' title='Oui = point plein'>{dots}</div></div></div>",
         unsafe_allow_html=True,
     )
@@ -635,6 +641,10 @@ def render_compare_form() -> None:
         st.warning(st.session_state["compare_message"])
 
 
+# Phrase sous le titre LVLUP INVEST (accueil de l'onglet ORA SCORE).
+PROGRAM_LEAD = ("L'espace des élèves du programme LVLUP\u00a0INVEST.",)
+
+# Présentation d'ORA SCORE, sous les onglets.
 LEAD = (
     "La santé financière d’une entreprise notée de A à F,",
     "à partir de 5 questions sur son chiffre d’affaires et son Free Cash Flow.",
@@ -653,7 +663,7 @@ def render_header(theme: str, compact: bool) -> None:
     (réduits au-dessus d'un résultat pour que la note reste visible sur téléphone)."""
     logo = logo_data_uri(theme)
     logo_html = f"<img src='{logo}' alt='Logo {BRAND}'>" if logo else ""
-    lead = "" if compact else f"<p class='sg-lead'>{lines_html(LEAD)}</p>"
+    lead = "" if compact else f"<p class='sg-lead'>{lines_html(PROGRAM_LEAD)}</p>"
     st.markdown(
         f"<div class='sg-brand{' compact' if compact else ''}'>{logo_html}"
         f"<div class='sg-wordmark'>{BRAND}</div><div class='sg-h1'>{APP_NAME}</div>"
@@ -663,9 +673,13 @@ def render_header(theme: str, compact: bool) -> None:
 
 
 def render_intro(compact: bool) -> None:
-    if compact:
-        st.markdown(f"<p class='sg-lead' style='margin:0'>{lines_html(LEAD)}</p>", unsafe_allow_html=True)
-    st.markdown(f"<div class='sg-disclaimer'>{lines_html(DISCLAIMER)}</div>", unsafe_allow_html=True)
+    """Présentation d'ORA SCORE et avertissement (sous les onglets, ou sous un résultat)."""
+    style = "margin:0" if compact else "margin:.25rem auto .5rem; text-align:center"
+    st.markdown(
+        f"<p class='sg-lead' style='{style}'>{lines_html(LEAD)}</p>"
+        f"<div class='sg-disclaimer'>{lines_html(DISCLAIMER)}</div>",
+        unsafe_allow_html=True,
+    )
 
 
 def render_choices(query: str, choices: list[CompanyMatch], on_choose=None, key_prefix: str = "choix") -> None:
@@ -681,9 +695,9 @@ def render_choices(query: str, choices: list[CompanyMatch], on_choose=None, key_
     st.caption("La même société peut être cotée sur plusieurs bourses : la bourse est indiquée entre parenthèses.")
 
 
-NAV_GRADE = "Noter"
+NAV_GRADE = GRADER_NAME
 NAV_JOURNAL = "Mon journal"
-NAV_ANALYSES = "Analyses"
+NAV_ANALYSES = "Les analyses de Lani"
 # Rubrique → valeur de ?page= dans l'adresse (la notation, publique, n'en a pas).
 NAV_PAGES = {NAV_JOURNAL: "journal", NAV_ANALYSES: "analyses"}
 

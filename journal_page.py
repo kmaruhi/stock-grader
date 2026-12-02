@@ -571,7 +571,7 @@ def render_history(store: JournalStore, owner: str, trades: list[Trade]) -> None
     right.download_button(
         "Télécharger en Excel",
         data=excel_export(ordered),
-        file_name=f"journal-ora-score-{date.today():%Y-%m-%d}.xlsx",
+        file_name=f"journal-lvlup-invest-{date.today():%Y-%m-%d}.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         width="stretch",
     )

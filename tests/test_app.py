@@ -104,7 +104,9 @@ def test_initial_page_in_french():
     at = AppTest.from_file(APP).run()
     assert not at.exception
     md = all_markdown(at)
-    assert "<div class='sg-h1'>ORA SCORE</div>" in md
+    assert "<div class='sg-h1'>LVLUP INVEST</div>" in md  # programme de mentorat
+    assert "élèves du programme LVLUP\u00a0INVEST." in md  # espace insécable : « LVLUP INVEST » reste sur une ligne
+    assert at.segmented_control[0].options == ["ORA SCORE", "Mon journal", "Les analyses de Lani"]
     assert "LVLUP with Lani" in md and "data:image/png;base64," in md  # logo de la marque
     assert at.text_input[0].label == "Société ou symbole"
     assert "ne constitue pas un conseil en investissement" in md
@@ -302,7 +304,7 @@ def test_result_comes_before_intro_but_home_page_starts_with_it():
     grade_index = next(i for i, m in enumerate(md) if "aria-label='Note C'" in m)
     intro_index = next(i for i, m in enumerate(md) if "La santé financière d’une entreprise" in m)
     disclaimer_index = next(i for i, m in enumerate(md) if "conseil en investissement" in m)
-    assert grade_index < intro_index < disclaimer_index
+    assert grade_index < intro_index <= disclaimer_index
 
 
 def app_functions():
