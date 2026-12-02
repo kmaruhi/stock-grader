@@ -109,6 +109,9 @@ h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; fo
 .sg-brand.compact {gap:clamp(.35rem, 1.2vw, .55rem); margin:0 0 1rem;}
 .sg-brand.compact img {width:13%; max-width:4.2rem;}
 .sg-brand.compact .sg-h1 {font-size:clamp(1.3rem, 5.4vw, 2.05rem);}
+.sg-source {display:block; white-space:nowrap; font-size:.78em; opacity:.75; margin-top:.15rem;}
+.sg-tip {display:flex; gap:.6rem; align-items:flex-start; opacity:.95 !important;}
+.sg-bulb {font-size:1.1rem; line-height:1.4; flex:0 0 auto;}
 .sg-disclaimer {border-left:2px solid var(--sg-accent); padding:.35rem 0 .35rem .9rem;
                 font-size:.85rem; font-weight:300; opacity:.8; margin:1.25rem 0;}
 
@@ -648,8 +651,8 @@ PROGRAM_LEAD = ("L'espace des élèves du programme LVLUP\u00a0INVEST.",)
 LEAD = (
     "La santé financière d’une entreprise notée de A à F,",
     "à partir de 5 questions sur son chiffre d’affaires et son Free Cash Flow.",
-    "Données Yahoo Finance.",
 )
+LEAD_SOURCE = "(Données Yahoo Finance)"  # affiché plus petit, sous la présentation
 
 
 def lines_html(lines: tuple[str, ...]) -> str:
@@ -676,8 +679,10 @@ def render_intro(compact: bool) -> None:
     """Présentation d'ORA SCORE et avertissement (sous les onglets, ou sous un résultat)."""
     style = "margin:0" if compact else "margin:.25rem auto .5rem; text-align:center"
     st.markdown(
-        f"<p class='sg-lead' style='{style}'>{lines_html(LEAD)}</p>"
-        f"<div class='sg-disclaimer'>{lines_html(DISCLAIMER)}</div>",
+        f"<p class='sg-lead' style='{style}'>{lines_html(LEAD)} "
+        f"<span class='sg-line sg-source'>{html.escape(LEAD_SOURCE)}</span></p>"
+        f"<div class='sg-disclaimer sg-tip'><span class='sg-bulb' aria-hidden='true'>💡</span>"
+        f"<div>{lines_html(DISCLAIMER)}</div></div>",
         unsafe_allow_html=True,
     )
 

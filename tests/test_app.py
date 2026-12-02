@@ -339,7 +339,7 @@ def test_intro_and_disclaimer_are_split_into_lines():
     assert (
         "<span class='sg-line'>La santé financière d’une entreprise notée de A à F,</span> "
         "<span class='sg-line'>à partir de 5 questions sur son chiffre d’affaires et son Free Cash Flow.</span> "
-        "<span class='sg-line'>Données Yahoo Finance.</span>" in md
+        "<span class='sg-line sg-source'>(Données Yahoo Finance)</span>" in md
     )
     assert (
         "<span class='sg-line'>Outil pédagogique : cette note ne constitue pas un conseil en investissement.</span> "
