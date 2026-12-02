@@ -118,6 +118,7 @@ def test_home_is_a_dashboard_with_three_identical_cards():
         assert f"<div class='sg-dash-title'>{title}</div>" in md
     assert [b.label for b in at.button if b.key and b.key.startswith("open_")] == ["Ouvrir"] * 3
     assert "ne constitue pas un conseil en investissement" in md
+    assert "Bourse de New York" in md and "id='sg-mk-time'" in md  # horloge et ouverture du marché
     assert not at.segmented_control and not at.text_input  # ni rubriques ni recherche sur l'accueil
     # « Ouvrir » sous Mon journal → rubrique Mon journal.
     next(b for b in at.button if b.key == "open_journal").click().run()

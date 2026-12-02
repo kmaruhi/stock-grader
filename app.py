@@ -14,6 +14,7 @@ import streamlit as st
 
 import analyses_page
 import journal_page
+import market_clock
 import privacy_page
 from stock_grader.charts import metric_chart
 from stock_grader.ai_prompt import fcf_margin, format_percent, revenue_growth
@@ -774,6 +775,7 @@ def _go(page: str) -> None:
 def render_dashboard(theme: str) -> None:
     """Accueil : titre du programme et une carte identique par outil."""
     render_header(theme, compact=False)
+    market_clock.render()
     columns = st.container(key="dash_grid").columns(3, gap="medium")
     for column, (name, icon, text, students_only) in zip(columns, DASHBOARD_CARDS):
         with column, st.container(border=True, key=f"glass_dash_{icon}"):
