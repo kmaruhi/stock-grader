@@ -233,11 +233,10 @@ def test_footer_on_every_page_with_privacy_and_report_link():
         assert any(m.value.startswith("<footer") for m in at.run().markdown)
 
 
-def test_example_suggestions_open_a_grade():
+def test_home_page_has_no_example_shortcuts():
     at = AppTest.from_file(APP, default_timeout=30).run()
-    at.pills(key="examples").set_value("Apple").run()
     assert not at.exception
-    assert at.subheader[0].value == "Apple Inc. `AAPL`"
+    assert not at.pills
 
 
 def test_report_link_hidden_when_not_configured(tmp_path):

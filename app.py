@@ -746,19 +746,6 @@ def main() -> None:
     render_footer()
 
 
-EXAMPLES = {"Netflix": "NFLX", "LVMH": "MC.PA", "Apple": "AAPL"}
-
-
-def _try_example() -> None:
-    name = st.session_state.get("examples")
-    st.session_state["examples"] = None
-    if name in EXAMPLES:
-        _clear_comparison()
-        st.session_state.pop("choices", None)
-        st.session_state.pop("not_found", None)
-        _show_ticker(EXAMPLES[name])
-
-
 def render_search() -> None:
     """Barre de recherche arrondie, bouton « Noter » à l'intérieur (même sur téléphone)."""
     with st.container(key="search_bar"):
@@ -818,7 +805,6 @@ def render_page(theme: str) -> None:
             "le symbole Yahoo Finance (ex. MC.PA pour LVMH)."
         )
     elif not current:
-        st.pills("Essayer", list(EXAMPLES), key="examples", on_change=_try_example, label_visibility="collapsed")
         st.caption(
             "Nom de la société ou symbole Yahoo Finance (suffixe .PA pour Paris, .DE pour Francfort…)."
         )
