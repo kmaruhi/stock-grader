@@ -185,12 +185,7 @@ h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; fo
 [data-testid="stElementContainer"]:has(> [data-testid="stButtonGroup"]),
 [data-testid="stElementContainer"]:has([data-testid="stButtonGroup"]) {display:flex; justify-content:center; width:100%;}
 [data-testid="stButtonGroup"] {width:auto !important;}
-@media (max-width:640px) {
-  .st-key-nav [data-testid="stButtonGroup"] div:has(> button) {flex-wrap:nowrap !important;
-    justify-content:center; gap:0 !important;}
-  .st-key-nav [data-testid="stButtonGroup"] button {padding:.35rem .4rem !important; font-size:.8rem !important;
-    white-space:nowrap; min-width:0 !important;}
-}
+
 /* Apparition douce des résultats et cartes */
 @keyframes sgFade {from {opacity:0; transform:translateY(6px);} to {opacity:1; transform:none;}}
 .sg-grade, .sg-list, .sg-card, .sg-cmp-card, .sg-hint, .sg-chart-title, .an-level,
@@ -225,16 +220,43 @@ h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; fo
 .st-key-search_bar button {border-radius:999px; padding:.45rem 1.4rem;}
 [data-testid="stPills"] {margin-top:-.25rem;}
 
-/* Rubriques : texte simple, soulignement fin sous la rubrique active */
-.st-key-nav [data-testid="stButtonGroup"] {gap:.25rem;}
+/* Rubriques : trois cases de même largeur, même style (petites capitales), soulignement sous l'active */
+.st-key-nav [data-testid="stButtonGroup"] {width:100% !important;}
+.st-key-nav [data-testid="stButtonGroup"] div:has(> button) {display:grid !important;
+  grid-template-columns:repeat(3, 1fr); gap:0 !important; width:100%;}
 .st-key-nav [data-testid="stButtonGroup"] button {background:transparent !important; border:none !important;
-  border-radius:0 !important; box-shadow:none !important; padding:.35rem .9rem !important; opacity:.6;
-  position:relative; transition:opacity .2s ease;}
+  border-radius:0 !important; box-shadow:none !important; width:100%; min-width:0 !important;
+  padding:.45rem .3rem !important; opacity:.6; position:relative; transition:opacity .2s ease;
+  white-space:normal !important; line-height:1.25;}
+.st-key-nav [data-testid="stButtonGroup"] button p {font-size:.74rem !important; letter-spacing:.12em;
+  text-transform:uppercase; font-weight:500;}
 .st-key-nav [data-testid="stButtonGroup"] button:hover {opacity:.9; transform:none;}
 .st-key-nav [data-testid="stButtonGroup"] button[aria-checked="true"] {opacity:1; color:var(--sg-accent) !important;}
-.st-key-nav [data-testid="stButtonGroup"] button::after {content:""; position:absolute; left:20%; right:20%; bottom:0;
+.st-key-nav [data-testid="stButtonGroup"] button::after {content:""; position:absolute; left:25%; right:25%; bottom:0;
   height:1.5px; border-radius:2px; background:var(--sg-accent); transform:scaleX(0); transition:transform .25s ease;}
 .st-key-nav [data-testid="stButtonGroup"] button[aria-checked="true"]::after {transform:scaleX(1);}
+.st-key-nav {border-bottom:1px solid var(--sg-glass-edge); margin-bottom:.75rem;}
+
+/* Tableau de bord : trois cartes identiques */
+.sg-dash {display:flex; flex-direction:column; align-items:center; text-align:center; gap:.55rem; min-height:12.5rem;}
+.sg-dash-icon {width:2.4rem; height:2.4rem; fill:none; stroke:var(--sg-accent); stroke-width:1.4;
+  stroke-linecap:round; stroke-linejoin:round; margin-top:.4rem;}
+.sg-dash-title {font-size:.82rem; letter-spacing:.16em; text-transform:uppercase; font-weight:500;}
+.sg-dash-text {font-size:.88rem; font-weight:300; opacity:.8; line-height:1.55; margin:0; flex:1;}
+.sg-dash-tag {font-size:.68rem; letter-spacing:.08em; text-transform:uppercase; border:1px solid var(--sg-line-strong);
+  border-radius:999px; padding:.15rem .6rem; opacity:.75;}
+.sg-dash-tag.open {border-color:var(--sg-accent); color:var(--sg-accent);}
+[class*="st-key-glass_dash_"] {padding:1rem .9rem !important;}
+/* Les trois cartes ont toujours la même hauteur ; « Ouvrir » reste aligné en bas. */
+.st-key-dash_grid [data-testid="stHorizontalBlock"] {align-items:stretch !important;}
+.st-key-dash_grid [data-testid="stColumn"] > [data-testid="stVerticalBlock"] {height:100%;}
+.st-key-dash_grid [data-testid="stColumn"] [data-testid="stLayoutWrapper"] {flex:1 1 auto;}
+[class*="st-key-glass_dash_"] {height:100%;}
+[class*="st-key-glass_dash_"] > div:last-child {margin-top:auto;}
+@media (min-width:641px) {.sg-dash-title {min-height:2.9em; display:flex; align-items:center; justify-content:center;}}
+.sg-dash-tag {margin-bottom:.35rem;}
+@media (max-width:640px) {.sg-dash {min-height:0;} [class*="st-key-glass_dash_"] {min-height:17.5rem;}}
+.sg-home {color:inherit !important; text-decoration:none !important; display:contents;}
 
 /* Menu et barre de Streamlit masqués pour les visiteurs */
 [data-testid="stHeader"] {background:transparent; height:0; min-height:0;}
@@ -273,9 +295,7 @@ h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; fo
 .an-thumb {box-shadow:inset 0 0 0 1px var(--sg-glass-edge);}
 
 /* Petits iPhone (SE, 320–360 px) : rubriques plus compactes pour tenir sur une ligne */
-@media (max-width:360px) {
-  .st-key-nav [data-testid="stButtonGroup"] button {font-size:.72rem !important; padding:.3rem .28rem !important;}
-}
+
 @media (max-width:400px) {
   .sg-cmp-name {font-size:1rem;} .sg-cmp-crit {font-size:.72rem;}
   .sg-cmp-card {padding:.8rem .5rem;} .sg-ring.small {width:3rem; height:3rem;} .sg-ring.small span {font-size:1.8rem;}
@@ -688,10 +708,11 @@ def render_header(theme: str, compact: bool) -> None:
     logo = logo_data_uri(theme)
     logo_html = f"<img src='{logo}' alt='Logo {BRAND}'>" if logo else ""
     lead = "" if compact else f"<p class='sg-lead'>{lines_html(PROGRAM_LEAD)}</p>"
+    brand = f"{logo_html}<div class='sg-wordmark'>{BRAND}</div><div class='sg-h1'>{APP_NAME}</div>"
+    if compact:  # sur les outils, le logo ramène au tableau de bord
+        brand = f"<a class='sg-home' href='./' target='_self' title='Accueil'>{brand}</a>"
     st.markdown(
-        f"<div class='sg-brand{' compact' if compact else ''}'>{logo_html}"
-        f"<div class='sg-wordmark'>{BRAND}</div><div class='sg-h1'>{APP_NAME}</div>"
-        f"{lead}</div>",
+        f"<div class='sg-brand{' compact' if compact else ''}'>{brand}{lead}</div>",
         unsafe_allow_html=True,
     )
 
@@ -724,23 +745,70 @@ def render_choices(query: str, choices: list[CompanyMatch], on_choose=None, key_
 NAV_GRADE = GRADER_NAME
 NAV_JOURNAL = "Mon journal"
 NAV_ANALYSES = "Les analyses de Lani"
-# Rubrique → valeur de ?page= dans l'adresse (la notation, publique, n'en a pas).
-NAV_PAGES = {NAV_JOURNAL: "journal", NAV_ANALYSES: "analyses"}
+# Rubrique → valeur de ?page= dans l'adresse. Sans ?page= (ni action notée) : tableau de bord.
+NAV_PAGES = {NAV_GRADE: "ora", NAV_JOURNAL: "journal", NAV_ANALYSES: "analyses"}
+
+# Cartes du tableau de bord : (rubrique, icône, description, réservé aux élèves ?)
+DASHBOARD_CARDS = [
+    (NAV_GRADE, "ora", "Note une action de A à F avec la méthode LVLUP\u00a0: 5 questions sur son chiffre "
+     "d'affaires et son Free Cash Flow.", False),
+    (NAV_JOURNAL, "journal", "Ton journal d'investissement personnel et chiffré\u00a0: achats, ventes, gains "
+     "et évolution de la note de tes actions.", True),
+    (NAV_ANALYSES, "analyses", "Les analyses partagées dans le groupe\u00a0: zones d'entrée, objectifs, "
+     "graphiques et raisonnement.", True),
+]
+
+ICONS_SVG = {
+    "ora": "<circle cx='12' cy='12' r='8.5'/><path d='M12 3.5a8.5 8.5 0 0 1 8.2 6.3'/><path d='M9 15l3-7 3 7M10.2 12.5h3.6'/>",
+    "journal": "<path d='M6 3.5h10.5A1.5 1.5 0 0 1 18 5v14a1.5 1.5 0 0 1-1.5 1.5H6z'/><path d='M6 3.5v17M9.5 8h5M9.5 11.5h5'/>",
+    "analyses": "<path d='M3.5 19.5h17'/><path d='M5 15l4.5-4.5 3.5 3 6-6.5'/><path d='M15 7h4v4'/>",
+}
+
+
+def _go(page: str) -> None:
+    st.query_params.clear()
+    st.query_params["page"] = page
+    st.session_state["nav"] = next(n for n, p in NAV_PAGES.items() if p == page)
+
+
+def render_dashboard(theme: str) -> None:
+    """Accueil : titre du programme et une carte identique par outil."""
+    render_header(theme, compact=False)
+    columns = st.container(key="dash_grid").columns(3, gap="medium")
+    for column, (name, icon, text, students_only) in zip(columns, DASHBOARD_CARDS):
+        with column, st.container(border=True, key=f"glass_dash_{icon}"):
+            tag = "<span class='sg-dash-tag'>Réservé aux élèves</span>" if students_only else (
+                "<span class='sg-dash-tag open'>Accès libre</span>")
+            st.markdown(
+                f"<div class='sg-dash'><svg class='sg-dash-icon' viewBox='0 0 24 24' aria-hidden='true'>"
+                f"{ICONS_SVG[icon]}</svg><div class='sg-dash-title'>{html.escape(name)}</div>"
+                f"<p class='sg-dash-text'>{html.escape(text)}</p>{tag}</div>",
+                unsafe_allow_html=True,
+            )
+            st.button("Ouvrir", key=f"open_{icon}", on_click=_go, args=(NAV_PAGES[name],), width="stretch")
+    st.markdown(
+        f"<div class='sg-disclaimer sg-tip' style='margin-top:1.5rem'><span class='sg-bulb' aria-hidden='true'>💡</span>"
+        f"<div>{lines_html(DISCLAIMER)}</div></div>",
+        unsafe_allow_html=True,
+    )
 
 
 def _on_nav() -> None:
     page = NAV_PAGES.get(st.session_state.get("nav") or "")
     if page:
+        if page != "ora":
+            st.query_params.pop("ticker", None)
+            st.query_params.pop("compare", None)
         st.query_params["page"] = page
-    else:
-        st.session_state["nav"] = NAV_GRADE
-        st.query_params.pop("page", None)
+    else:  # pas de désélection : on reste sur la rubrique en cours
+        current = st.query_params.get("page", "ora")
+        st.session_state["nav"] = next((n for n, p in NAV_PAGES.items() if p == current), NAV_GRADE)
 
 
 def render_nav() -> str:
-    """Bascule entre la notation (publique) et les espaces élèves (connexion requise)."""
-    if "nav" not in st.session_state:
-        current = st.query_params.get("page", "")
+    """Rubriques de même largeur, dans le même style, en haut de chaque outil."""
+    if "nav" not in st.session_state or st.session_state.get("nav") is None:
+        current = st.query_params.get("page", "ora")
         st.session_state["nav"] = next((n for n, p in NAV_PAGES.items() if p == current), NAV_GRADE)
     st.segmented_control(
         "Rubrique", [NAV_GRADE, NAV_JOURNAL, NAV_ANALYSES], key="nav", on_change=_on_nav, label_visibility="collapsed"
@@ -809,7 +877,10 @@ def render_page(theme: str) -> None:
     # Page d'accueil : présentation en haut. Dès qu'un résultat est affiché, elle passe
     # sous le résultat pour que la note soit visible sans défiler (téléphone).
     showing = bool(current or choices or not_found)
-    render_header(theme, compact=showing)
+    if not showing and st.query_params.get("page") != "ora":
+        render_dashboard(theme)
+        return
+    render_header(theme, compact=True)
     render_nav()
     if not showing:
         render_intro(compact=False)

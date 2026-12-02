@@ -88,8 +88,15 @@ def fake_source(monkeypatch):
     st.cache_data.clear()
 
 
+def ora_page():
+    """Page ORA SCORE (le noteur), vide."""
+    at = AppTest.from_file(APP, default_timeout=30)
+    at.query_params["page"] = "ora"
+    return at.run()
+
+
 def run(ticker):
-    at = AppTest.from_file(APP, default_timeout=30).run()
+    at = ora_page()
     at.text_input[0].input(ticker)
     at.button[0].click().run()
     assert not at.exception
@@ -100,14 +107,31 @@ def all_markdown(at):
     return "\n".join(m.value for m in at.markdown)
 
 
-def test_initial_page_in_french():
+def test_home_is_a_dashboard_with_three_identical_cards():
     at = AppTest.from_file(APP).run()
     assert not at.exception
     md = all_markdown(at)
     assert "<div class='sg-h1'>LVLUP INVEST</div>" in md  # programme de mentorat
     assert "élèves du programme LVLUP\u00a0INVEST." in md  # espace insécable : « LVLUP INVEST » reste sur une ligne
-    assert at.segmented_control[0].options == ["ORA SCORE", "Mon journal", "Les analyses de Lani"]
     assert "LVLUP with Lani" in md and "data:image/png;base64," in md  # logo de la marque
+    for title in ("ORA SCORE", "Mon journal", "Les analyses de Lani"):
+        assert f"<div class='sg-dash-title'>{title}</div>" in md
+    assert [b.label for b in at.button if b.key and b.key.startswith("open_")] == ["Ouvrir"] * 3
+    assert "ne constitue pas un conseil en investissement" in md
+    assert not at.segmented_control and not at.text_input  # ni rubriques ni recherche sur l'accueil
+    # « Ouvrir » sous Mon journal → rubrique Mon journal.
+    next(b for b in at.button if b.key == "open_journal").click().run()
+    assert at.query_params["page"] in ("journal", ["journal"])
+    assert at.segmented_control[0].value == "Mon journal"
+
+
+def test_ora_score_page_in_french():
+    at = ora_page()
+    assert not at.exception
+    md = all_markdown(at)
+    assert at.segmented_control[0].options == ["ORA SCORE", "Mon journal", "Les analyses de Lani"]
+    assert at.segmented_control[0].value == "ORA SCORE"
+    assert "sg-brand compact" in md and "class='sg-home' href='./'" in md  # logo → accueil
     assert at.text_input[0].label == "Société ou symbole"
     assert "ne constitue pas un conseil en investissement" in md
     assert not at.expander  # pas de mode d'emploi : les élèves connaissent le barème
@@ -234,7 +258,7 @@ def test_footer_on_every_page_with_privacy_and_report_link():
 
 
 def test_home_page_has_no_example_shortcuts():
-    at = AppTest.from_file(APP, default_timeout=30).run()
+    at = ora_page()
     assert not at.exception
     assert not at.pills
 
@@ -294,7 +318,7 @@ def test_search_unavailable_falls_back_to_symbol():
 def test_result_comes_before_intro_but_home_page_starts_with_it():
     home = AppTest.from_file(APP).run()
     home_md = [m.value for m in home.markdown]
-    assert "sg-brand compact" not in home_md[1]  # grand en-tête à l'accueil
+    assert "sg-brand compact" not in home_md[1]  # grand en-tête sur le tableau de bord
     assert any("conseil en investissement" in m for m in home_md)  # avertissement pédagogique
     at = run("AAPL")
     md = [m.value for m in at.markdown]
@@ -335,7 +359,7 @@ def test_one_line_hint_under_questions():
 
 
 def test_intro_and_disclaimer_are_split_into_lines():
-    md = all_markdown(AppTest.from_file(APP).run())
+    md = all_markdown(ora_page())
     assert (
         "<span class='sg-line'>La santé financière d’une entreprise notée de A à F,</span> "
         "<span class='sg-line'>à partir de 5 questions sur son chiffre d’affaires et son Free Cash Flow.</span> "
