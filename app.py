@@ -272,6 +272,24 @@ h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; fo
 [data-testid="stDialog"] > div:first-child {-webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);}
 .an-thumb {box-shadow:inset 0 0 0 1px var(--sg-glass-edge);}
 
+/* Petits iPhone (SE, 320–360 px) : rubriques plus compactes pour tenir sur une ligne */
+@media (max-width:360px) {
+  .st-key-nav [data-testid="stButtonGroup"] button {font-size:.72rem !important; padding:.3rem .28rem !important;}
+}
+@media (max-width:400px) {
+  .sg-cmp-name {font-size:1rem;} .sg-cmp-crit {font-size:.72rem;}
+  .sg-cmp-card {padding:.8rem .5rem;} .sg-ring.small {width:3rem; height:3rem;} .sg-ring.small span {font-size:1.8rem;}
+}
+/* Écrans tactiles (iPhone, iPad) : zones à toucher d'au moins 44 px, comme le recommande Apple */
+@media (pointer: coarse) {
+  .st-key-nav [data-testid="stButtonGroup"] button, .stButton button, .stFormSubmitButton button,
+  .stDownloadButton button, .stLinkButton a, [data-testid="stPills"] button {min-height:44px;}
+  .sg-why summary {padding:.45rem 0; width:auto;}
+  [data-testid="stExpander"] summary {min-height:44px;}
+}
+/* Champs de saisie : 16 px minimum, sinon l'iPhone zoome automatiquement sur la page */
+input, textarea, select {font-size:16px !important;}
+
 /* Pied de page */
 .sg-footer {text-align:center; font-size:.78rem; opacity:.6; margin:2.5rem 0 .5rem; letter-spacing:.02em;}
 .sg-footer a {color:inherit !important; text-decoration:none;}
