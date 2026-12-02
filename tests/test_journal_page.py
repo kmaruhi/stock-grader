@@ -28,6 +28,9 @@ def store(monkeypatch):
     import streamlit as st
 
     st.cache_data.clear()
+    import security
+
+    security._shared_throttle.clear()  # le compteur d'essais est partagé : remis à zéro entre les tests
     return memory
 
 
@@ -62,13 +65,13 @@ def test_not_configured_shows_setup_message(monkeypatch):
     assert "en cours de mise en place" in at.info[0].value
 
 
-def test_wrong_class_code_is_refused_and_blocked_after_five_tries(store):
+def test_wrong_class_code_is_refused_and_blocked_after_eight_tries(store):
     at = open_journal()
-    for _ in range(5):
+    for _ in range(8):
         enter_class_code(at, "mauvais")
         assert "Code incorrect" in at.error[0].value
-    enter_class_code(at, CLASS_CODE)  # même le bon code attend une minute après 5 erreurs
-    assert "Trop d'essais" in at.error[0].value
+    enter_class_code(at, CLASS_CODE)  # même le bon code attend après 8 erreurs
+    assert "Trop d'essais incorrects" in at.error[0].value
     assert not at.tabs
 
 
@@ -83,7 +86,7 @@ def test_class_code_ignores_case_and_dashes_and_opens_the_journal_directly(store
 
 def test_returning_student_goes_straight_in_thanks_to_the_browser(store):
     store.save("ORA7K3PQ9XD", [Trade(date(2026, 1, 5), "AAPL", "Apple Inc.", BUY, 1, 100.0)])
-    COOKIES.update({"ora_classe": "LVLUP2026", "ora_journal": "ORA7K3PQ9XD"})
+    COOKIES.update({"ora_classe": journal_page.class_fingerprint(CLASS_CODE), "ora_journal": "ORA7K3PQ9XD"})
     at = open_journal()  # aucun code à taper
     assert not at.exception
     assert not any(t.label == "Code de la classe" for t in at.text_input)
@@ -202,3 +205,26 @@ def test_invalid_chart_link_is_refused(store):
 def test_follow_up_without_charts_shows_a_tip(store):
     at = add_purchase(enter_class_code(open_journal())).run()  # « Mon suivi » se met à jour au rechargement
     assert "Astuce : ajoute le lien de ton graphique" in "\n".join(c.value for c in at.caption)
+
+
+def test_the_browser_keeps_a_fingerprint_of_the_class_code_not_the_code(store):
+    fingerprint = journal_page.class_fingerprint("LVLUP-2026")
+    assert fingerprint == journal_page.class_fingerprint("lvlup 2026") and "LVLUP" not in fingerprint
+    COOKIES.update({"ora_classe": "LVLUP2026"})  # ancien format (code en clair) : redemandé
+    assert any(t.label == "Code de la classe" for t in open_journal().text_input)
+
+
+def test_backup_code_guessing_is_limited(store):
+    at = enter_class_code(open_journal())
+    for _ in range(8):
+        at = open_my_journal(at, "ORA-AAAA-BBBB")
+    at = open_my_journal(at, "ORA-CCCC-DDDD")
+    assert "Trop d'essais incorrects" in at.error[0].value
+
+
+def test_typed_text_is_shown_as_plain_text(store):
+    at = enter_class_code(open_journal())
+    at.text_input(key="journal_query").input("[clic](https://exemple.fr)")
+    next(b for b in at.button if b.label == "Rechercher").click().run()
+    assert "\\[clic\\]\\(https://exemple.fr\\)" in at.warning[0].value
+

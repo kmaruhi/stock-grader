@@ -5,6 +5,8 @@
 enableStaticServing = true
 
 [client]
+# Aucun détail technique d'erreur montré aux visiteurs (ils restent dans les journaux de Streamlit).
+showErrorDetails = "none"
 toolbarMode = "minimal"
 
 [theme]

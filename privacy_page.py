@@ -26,10 +26,13 @@ Cette page explique quelles données le site utilise et pourquoi.
   (code de secours). Les opérations que tu saisis sont **chiffrées** et stockées dans une feuille
   Google appartenant à LVLUP with Lani. Ni ton nom ni ton code n'y apparaissent (seulement une
   empreinte anonyme du code), et personne ne lit ton journal en dehors de toi sur ce site.
-- **Mémoire de l'appareil** : deux cookies retiennent, sur ton téléphone ou ordinateur, le code
-  de la classe et ton code personnel, pour que tu n'aies rien à retaper. Ils servent uniquement
+- **Mémoire de l'appareil** : deux cookies retiennent, sur ton téléphone ou ordinateur, une empreinte
+  du code de la classe (pas le code lui-même) et ton code personnel, pour que tu n'aies rien à retaper. Ils servent uniquement
   à ça. Si tu effaces les données du navigateur, il te faudra ton code de secours.
 - Garde ton code de secours pour toi : quiconque le connaît peut ouvrir ton journal.
+- **Sécurité** : les essais de codes sont limités (8 essais faux = 15 minutes d'attente), et rien
+  de ce que tu écris ne peut contenir de lien caché. Le site ne demande ni ton nom, ni ton
+  adresse, ni ton e-mail : n'en écris pas dans ton journal.
 - Il n'y a ni publicité ni pistage.
 
 #### Ce que le site ne fait pas

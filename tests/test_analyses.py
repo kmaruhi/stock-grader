@@ -116,6 +116,9 @@ def student(monkeypatch):
     memory = MemoryStore(JournalCipher(JournalCipher.new_key()), CLASS_CODE)
     monkeypatch.setattr(journal_page, "journal_store", lambda: memory)
     monkeypatch.setattr(journal_page, "quote", lambda ticker: (50.0, "USD"))
+    import security
+
+    security._shared_throttle.clear()
     original_loader = analyses_page.load_analyses
     yield
     analyses_page.load_analyses = original_loader

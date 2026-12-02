@@ -118,8 +118,21 @@ def positions(trades: list[Trade]) -> dict[str, Position]:
     return result
 
 
+MAX_TRADES = 2000  # opérations par journal (largement assez pour un élève)
+MAX_REASON = 1500  # caractères pour « Pourquoi cette opération ? »
+
+
+def check_journal_size(trades: list[Trade]) -> None:
+    """Limites de taille : empêchent de remplir la feuille Google à l'excès."""
+    if len(trades) > MAX_TRADES:
+        raise JournalError(f"Ton journal a atteint la limite de {MAX_TRADES} opérations.")
+    if any(len(t.reason) > MAX_REASON for t in trades):
+        raise JournalError(f"Le texte « Pourquoi » est limité à {MAX_REASON} caractères.")
+
+
 def check_trade(trades: list[Trade], new: Trade) -> None:
     """Lève JournalError si l'opération est invalide ou rend le journal incohérent."""
+    check_journal_size([*trades, new])
     if new.quantity <= 0:
         raise JournalError("La quantité doit être supérieure à 0.")
     if new.price <= 0:

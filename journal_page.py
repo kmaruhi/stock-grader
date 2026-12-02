@@ -8,9 +8,10 @@ la page indique simplement que l'espace est en cours de mise en place.
 from __future__ import annotations
 
 import html
+import hashlib
 import io
 import json
-import time
+import re
 from dataclasses import replace
 from datetime import date
 from typing import Any, Callable
@@ -19,6 +20,7 @@ import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 
+import security
 from parallel import prefetch
 from stock_grader.journal import (
     BUY,
@@ -26,6 +28,8 @@ from stock_grader.journal import (
     JournalCipher,
     JournalError,
     Trade,
+    MAX_REASON,
+    check_journal_size,
     check_trade,
     clean_chart_link,
     format_money,
@@ -42,7 +46,7 @@ PRIVACY_NOTE = (
     "Ton journal est personnel et chiffré : cet appareil s'en souvient, et ton code de secours "
     "permet de l'ouvrir ailleurs. "
     "C'est un outil de suivi, pas un conseil en investissement. "
-    "N'indique jamais de numéro de compte bancaire ou de courtier."
+    "N'y écris jamais ton nom, ton adresse, ni un numéro de compte bancaire ou de courtier."
 )
 
 
@@ -133,10 +137,20 @@ def write_cookies() -> None:
     if not pending:
         return
     lines = "".join(
-        f"window.parent.document.cookie='{name}={value}; max-age={COOKIE_MAX_AGE}; path=/; SameSite=Lax';"
+        f"window.parent.document.cookie='{name}={value}; max-age={COOKIE_MAX_AGE}; path=/; SameSite=Lax; Secure';"
         for name, value in pending.items()
     )
     components.html(f"<script>{lines}</script>", height=0)
+
+
+def escape_md(text: str) -> str:
+    """Texte tapé par un visiteur, affiché tel quel (pas de lien ni de mise en forme cachés)."""
+    return re.sub(r"([\\`*_{}\[\]<>()#+!|$~])", r"\\\1", str(text)[:120])
+
+
+def class_fingerprint(code: str) -> str:
+    """Empreinte du code de la classe gardée dans le navigateur (le code lui-même n'y est pas écrit)."""
+    return hashlib.sha256(f"lvlup-classe:{normalize_code(code)}".encode()).hexdigest()[:24].upper()
 
 
 def display_code(owner: str) -> str:
@@ -144,10 +158,6 @@ def display_code(owner: str) -> str:
     if len(owner) == 11 and owner.startswith("ORA"):
         return f"{owner[:3]}-{owner[3:7]}-{owner[7:]}"
     return owner
-
-
-MAX_TRIES = 5
-BLOCK_SECONDS = 60
 
 
 def class_access(intro: str) -> JournalStore | None:
@@ -161,7 +171,7 @@ def class_access(intro: str) -> JournalStore | None:
         return None
     if not st.session_state.get("class_ok"):
         remembered = _cookie(COOKIE_CLASS)
-        if remembered and remembered == normalize_code(_class_code(store, id(store))):
+        if remembered and remembered == class_fingerprint(_class_code(store, id(store))):
             st.session_state["class_ok"] = True  # code déjà donné sur cet appareil
     if st.session_state.get("class_ok"):
         write_cookies()
@@ -172,8 +182,9 @@ def class_access(intro: str) -> JournalStore | None:
         submitted = st.form_submit_button("Entrer", type="primary")
     if not submitted:
         return None
-    if time.time() < st.session_state.get("code_blocked_until", 0):
-        st.error("Trop d'essais : réessaie dans une minute.")
+    wait = security.wait_seconds()
+    if wait:
+        st.error(security.wait_message(wait))
         return None
     expected = _class_code(store, id(store))
     if normalize_code(typed) != normalize_code(expected):
@@ -181,14 +192,10 @@ def class_access(intro: str) -> JournalStore | None:
         expected = _class_code(store, id(store))
     if typed.strip() and normalize_code(typed) == normalize_code(expected):
         st.session_state["class_ok"] = True
-        _remember(COOKIE_CLASS, expected)
-        st.session_state.pop("code_fails", None)
+        _remember(COOKIE_CLASS, class_fingerprint(expected))
+        security.record_success()
         st.rerun()
-    fails = st.session_state.get("code_fails", 0) + 1
-    st.session_state["code_fails"] = fails
-    if fails >= MAX_TRIES:
-        st.session_state["code_blocked_until"] = time.time() + BLOCK_SECONDS
-        st.session_state["code_fails"] = 0
+    security.record_failure()
     st.error("Code incorrect. Vérifie le code de la classe donné par Lani.")
     return None
 
@@ -212,13 +219,19 @@ def personal_access(store: JournalStore) -> str:
 
 
 def _switch_journal(store: JournalStore) -> None:
+    wait = security.wait_seconds()
+    if wait:
+        st.session_state["backup_message"] = ("error", security.wait_message(wait))
+        return
     code = normalize_code(st.session_state.get("backup_code_input", ""))
     if code and store.has_journal(code):
+        security.record_success()
         st.session_state["journal_owner"] = code
         st.session_state.pop("journal", None)
         _remember(COOKIE_JOURNAL, code)
         st.session_state["backup_message"] = ("success", "Ton journal est ouvert sur cet appareil.")
     else:
+        security.record_failure()
         st.session_state["backup_message"] = (
             "error",
             "Aucun journal ne correspond à ce code. Vérifie-le (tirets et majuscules ne comptent pas).",
@@ -406,7 +419,7 @@ def render_add_form(
         render_choices(*st.session_state["journal_choices"], on_choose=_pick, key_prefix="journal")
         return
     if st.session_state.get("journal_not_found"):
-        st.warning(f"Aucune société trouvée pour « {st.session_state['journal_not_found']} ».")
+        st.warning(f"Aucune société trouvée pour « {escape_md(st.session_state['journal_not_found'])} ».")
         return
     symbol = st.session_state.get("journal_symbol")
     if not symbol:
@@ -433,6 +446,7 @@ def render_add_form(
         devise = c6.text_input("Devise", value=currency or "USD", max_chars=3)
         reason = st.text_area(
             "Pourquoi cette opération ?",
+            max_chars=MAX_REASON,
             placeholder="ex. CA et Free Cash Flow en hausse depuis 3 ans, note A ; je vise le long terme.",
         )
         chart = st.text_input(
@@ -490,10 +504,18 @@ def history_frame(trades: list[Trade]) -> pd.DataFrame:
     )
 
 
+def _safe_cell(value):
+    """Texte commençant par = + - @ : préfixé d'une apostrophe pour qu'Excel ne l'exécute pas
+    comme une formule (protection contre l'injection de formules)."""
+    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
+
+
 def excel_export(trades: list[Trade]) -> bytes:
     buffer = io.BytesIO()
     with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
-        history_frame(trades).to_excel(writer, sheet_name="Opérations", index=False)
+        history_frame(trades).map(_safe_cell).to_excel(writer, sheet_name="Opérations", index=False)
         try:
             book = positions(trades)
             pd.DataFrame(
@@ -560,6 +582,7 @@ def render_history(store: JournalStore, owner: str, trades: list[Trade]) -> None
                 )
             if any(t.quantity <= 0 or t.price <= 0 for t in updated):
                 raise JournalError("Quantités et prix doivent être supérieurs à 0.")
+            check_journal_size(updated)
             positions(updated)
             _save(store, owner, updated)
         except JournalError as exc:
