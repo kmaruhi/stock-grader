@@ -107,16 +107,16 @@ def all_markdown(at):
     return "\n".join(m.value for m in at.markdown)
 
 
-def test_home_is_a_dashboard_with_three_identical_cards():
+def test_home_is_a_dashboard_with_four_identical_cards():
     at = AppTest.from_file(APP).run()
     assert not at.exception
     md = all_markdown(at)
     assert "<div class='sg-h1'>LVLUP INVEST</div>" in md  # programme de mentorat
     assert "élèves du programme LVLUP\u00a0INVEST." in md  # espace insécable : « LVLUP INVEST » reste sur une ligne
     assert "LVLUP with Lani" in md and "data:image/png;base64," in md  # logo de la marque
-    for title in ("ORA SCORE", "Mon journal", "Les analyses de Lani"):
+    for title in ("ORA SCORE", "Mon journal", "Les analyses de Lani", "Bootcamp"):
         assert f"<div class='sg-dash-title'>{title}</div>" in md
-    assert [b.label for b in at.button if b.key and b.key.startswith("open_")] == ["Ouvrir"] * 3
+    assert [b.label for b in at.button if b.key and b.key.startswith("open_")] == ["Ouvrir"] * 4
     assert "ne constitue pas un conseil en investissement" in md
     assert "Bourse de New York" in md and "id='sg-mk-time'" in md  # horloge et ouverture du marché
     assert not at.segmented_control and not at.text_input  # ni rubriques ni recherche sur l'accueil
@@ -130,7 +130,8 @@ def test_ora_score_page_in_french():
     at = ora_page()
     assert not at.exception
     md = all_markdown(at)
-    assert at.segmented_control[0].options == ["ORA SCORE", "Mon journal", "Les analyses de Lani"]
+    # Noms courts dans la barre des rubriques (format_func) : ORA SCORE, Journal, Analyses, Bootcamp.
+    assert at.segmented_control[0].options == ["ORA SCORE", "Journal", "Analyses", "Bootcamp"]
     assert at.segmented_control[0].value == "ORA SCORE"
     assert "sg-brand compact" in md and "class='sg-home' href='./'" in md  # logo → accueil
     assert at.text_input[0].label == "Société ou symbole"

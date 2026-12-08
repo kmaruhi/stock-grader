@@ -224,10 +224,11 @@ def _switch_journal(store: JournalStore) -> None:
         st.session_state["backup_message"] = ("error", security.wait_message(wait))
         return
     code = normalize_code(st.session_state.get("backup_code_input", ""))
-    if code and store.has_journal(code):
+    if code and (store.has_journal(code) or store.has_progress(code)):
         security.record_success()
         st.session_state["journal_owner"] = code
         st.session_state.pop("journal", None)
+        st.session_state.pop("bootcamp_watched", None)
         _remember(COOKIE_JOURNAL, code)
         st.session_state["backup_message"] = ("success", "Ton journal est ouvert sur cet appareil.")
     else:
@@ -241,7 +242,7 @@ def _switch_journal(store: JournalStore) -> None:
 def render_backup(store: JournalStore, owner: str) -> None:
     with st.expander("Mon code de secours (pour un autre téléphone ou ordinateur)"):
         st.markdown(
-            "Cet appareil se souvient de ton journal. Pour l'ouvrir ailleurs (ou après avoir "
+            "Cet appareil se souvient de ton journal et des vidéos du Bootcamp que tu as vues. Pour les retrouver ailleurs (ou après avoir "
             "effacé les données du navigateur), il te faudra ce code. **Note-le et garde-le pour toi.**"
         )
         st.code(display_code(owner), language=None)

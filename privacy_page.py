@@ -12,20 +12,23 @@ CONTACT = "wealthwithlani@gmail.com"
 POLICY = f"""
 *Dernière mise à jour : 1er décembre 2026*
 
-**LVLUP INVEST** est l'espace des élèves du programme de mentorat de **LVLUP with Lani** : le noteur d'actions **ORA SCORE**, le journal d'investissement et les analyses de Lani.
+**LVLUP INVEST** est l'espace des élèves du programme de mentorat de **LVLUP with Lani** : le noteur d'actions **ORA SCORE**, le journal d'investissement, les analyses de Lani et les vidéos du Bootcamp.
 Cette page explique quelles données le site utilise et pourquoi.
 
 #### Partie publique (« Noter »)
 - Aucune connexion, aucun compte : le site ne collecte aucune donnée personnelle.
 - Les données financières affichées proviennent de **Yahoo Finance**.
 
-#### Espace élèves (« Mon journal », « Analyses »)
+#### Espace élèves (« Mon journal », « Analyses », « Bootcamp »)
 - **Code de la classe** : il ouvre l'espace élèves. Aucun compte, aucune adresse e-mail,
   aucun nom n'est demandé.
 - **Journal d'investissement** : il est créé automatiquement et lié à un **code personnel**
   (code de secours). Les opérations que tu saisis sont **chiffrées** et stockées dans une feuille
   Google appartenant à LVLUP with Lani. Ni ton nom ni ton code n'y apparaissent (seulement une
   empreinte anonyme du code), et personne ne lit ton journal en dehors de toi sur ce site.
+- **Bootcamp** : les vidéos sont hébergées sur YouTube (lecteur YouTube intégré au site). Les vidéos
+  que tu coches « Vue » sont enregistrées avec la même empreinte anonyme de ton code personnel,
+  rien d'autre.
 - **Mémoire de l'appareil** : deux cookies retiennent, sur ton téléphone ou ordinateur, une empreinte
   du code de la classe (pas le code lui-même) et ton code personnel, pour que tu n'aies rien à retaper. Ils servent uniquement
   à ça. Si tu effaces les données du navigateur, il te faudra ton code de secours.
@@ -40,7 +43,7 @@ Cette page explique quelles données le site utilise et pourquoi.
 - Il ne te demande jamais de numéro de compte bancaire ou de courtier : n'en saisis pas.
 
 #### Tes droits
-Tu peux demander la **suppression** de ton journal à tout moment en écrivant à **{CONTACT}**
+Tu peux demander la **suppression** de ton journal et de ta progression du Bootcamp à tout moment en écrivant à **{CONTACT}**
 avec ton code personnel. Tu peux aussi télécharger ton journal en Excel
 depuis l'onglet « Historique ».
 

@@ -13,6 +13,7 @@ from datetime import date, datetime, timezone
 import streamlit as st
 
 import analyses_page
+import bootcamp_page
 import journal_page
 import market_clock
 import privacy_page
@@ -221,10 +222,10 @@ h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; fo
 .st-key-search_bar button {border-radius:999px; padding:.45rem 1.4rem;}
 [data-testid="stPills"] {margin-top:-.25rem;}
 
-/* Rubriques : trois cases de même largeur, même style (petites capitales), soulignement sous l'active */
+/* Rubriques : quatre cases de même largeur, même style (petites capitales), soulignement sous l'active */
 .st-key-nav [data-testid="stButtonGroup"] {width:100% !important;}
 .st-key-nav [data-testid="stButtonGroup"] div:has(> button) {display:grid !important;
-  grid-template-columns:repeat(3, 1fr); gap:0 !important; width:100%;}
+  grid-template-columns:repeat(4, 1fr); gap:0 !important; width:100% !important; max-width:none !important;}
 .st-key-nav [data-testid="stButtonGroup"] button {background:transparent !important; border:none !important;
   border-radius:0 !important; box-shadow:none !important; width:100%; min-width:0 !important;
   padding:.45rem .3rem !important; opacity:.6; position:relative; transition:opacity .2s ease;
@@ -237,8 +238,12 @@ h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; fo
   height:1.5px; border-radius:2px; background:var(--sg-accent); transform:scaleX(0); transition:transform .25s ease;}
 .st-key-nav [data-testid="stButtonGroup"] button[aria-checked="true"]::after {transform:scaleX(1);}
 .st-key-nav {border-bottom:1px solid var(--sg-glass-edge); margin-bottom:.75rem;}
+.st-key-nav [data-testid="stButtonGroup"] button p {overflow-wrap:normal; word-break:keep-all; hyphens:none;}
+/* Petits téléphones : lettres un peu plus serrées pour que chaque mot tienne en entier */
+@media (max-width:400px) {.st-key-nav [data-testid="stButtonGroup"] button p {letter-spacing:.05em; font-size:.68rem !important;}
+  .st-key-nav [data-testid="stButtonGroup"] button {padding:.45rem .1rem !important;}}
 
-/* Tableau de bord : trois cartes identiques */
+/* Tableau de bord : quatre cartes identiques (2 × 2) */
 .sg-dash {display:flex; flex-direction:column; align-items:center; text-align:center; gap:.55rem; min-height:12.5rem;}
 .sg-dash-icon {width:2.4rem; height:2.4rem; fill:none; stroke:var(--sg-accent); stroke-width:1.4;
   stroke-linecap:round; stroke-linejoin:round; margin-top:.4rem;}
@@ -248,7 +253,7 @@ h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; fo
   border-radius:999px; padding:.15rem .6rem; opacity:.75;}
 .sg-dash-tag.open {border-color:var(--sg-accent); color:var(--sg-accent);}
 [class*="st-key-glass_dash_"] {padding:1rem .9rem !important;}
-/* Les trois cartes ont toujours la même hauteur ; « Ouvrir » reste aligné en bas. */
+/* Les cartes ont toujours la même hauteur ; « Ouvrir » reste aligné en bas. */
 .st-key-dash_grid [data-testid="stHorizontalBlock"] {align-items:stretch !important;}
 .st-key-dash_grid [data-testid="stColumn"] > [data-testid="stVerticalBlock"] {height:100%;}
 .st-key-dash_grid [data-testid="stColumn"] [data-testid="stLayoutWrapper"] {flex:1 1 auto;}
@@ -256,7 +261,7 @@ h3 code {font-family:'Jost',sans-serif !important; font-size:.5em !important; fo
 [class*="st-key-glass_dash_"] > div:last-child {margin-top:auto;}
 @media (min-width:641px) {.sg-dash-title {min-height:2.9em; display:flex; align-items:center; justify-content:center;}}
 .sg-dash-tag {margin-bottom:.35rem;}
-@media (max-width:640px) {.sg-dash {min-height:0;} [class*="st-key-glass_dash_"] {min-height:17.5rem;}}
+@media (max-width:640px) {.sg-dash {min-height:0;} [class*="st-key-glass_dash_"] {min-height:19rem;}}
 .sg-home {color:inherit !important; text-decoration:none !important; display:contents;}
 
 /* Menu et barre de Streamlit masqués pour les visiteurs */
@@ -746,8 +751,11 @@ def render_choices(query: str, choices: list[CompanyMatch], on_choose=None, key_
 NAV_GRADE = GRADER_NAME
 NAV_JOURNAL = "Mon journal"
 NAV_ANALYSES = "Les analyses de Lani"
+NAV_BOOTCAMP = "Bootcamp"
 # Rubrique → valeur de ?page= dans l'adresse. Sans ?page= (ni action notée) : tableau de bord.
-NAV_PAGES = {NAV_GRADE: "ora", NAV_JOURNAL: "journal", NAV_ANALYSES: "analyses"}
+NAV_PAGES = {NAV_GRADE: "ora", NAV_JOURNAL: "journal", NAV_ANALYSES: "analyses", NAV_BOOTCAMP: "bootcamp"}
+# Noms courts dans la barre des rubriques (4 cases de même largeur, même sur petit téléphone).
+NAV_SHORT = {NAV_GRADE: "ORA SCORE", NAV_JOURNAL: "Journal", NAV_ANALYSES: "Analyses", NAV_BOOTCAMP: "Bootcamp"}
 
 # Cartes du tableau de bord : (rubrique, icône, description, réservé aux élèves ?)
 DASHBOARD_CARDS = [
@@ -757,12 +765,15 @@ DASHBOARD_CARDS = [
      "et évolution de la note de tes actions.", True),
     (NAV_ANALYSES, "analyses", "Les analyses partagées dans le groupe\u00a0: zones d'entrée, objectifs, "
      "graphiques et raisonnement.", True),
+    (NAV_BOOTCAMP, "bootcamp", "Les vidéos du programme, module par module\u00a0: regarde à ton rythme et "
+     "suis ta progression vidéo après vidéo.", True),
 ]
 
 ICONS_SVG = {
     "ora": "<circle cx='12' cy='12' r='8.5'/><path d='M12 3.5a8.5 8.5 0 0 1 8.2 6.3'/><path d='M9 15l3-7 3 7M10.2 12.5h3.6'/>",
     "journal": "<path d='M6 3.5h10.5A1.5 1.5 0 0 1 18 5v14a1.5 1.5 0 0 1-1.5 1.5H6z'/><path d='M6 3.5v17M9.5 8h5M9.5 11.5h5'/>",
     "analyses": "<path d='M3.5 19.5h17'/><path d='M5 15l4.5-4.5 3.5 3 6-6.5'/><path d='M15 7h4v4'/>",
+    "bootcamp": "<rect x='3' y='5' width='18' height='12.5' rx='2'/><path d='M10.2 8.6v5.3l4.4-2.65z'/><path d='M8 20.5h8'/>",
 }
 
 
@@ -776,8 +787,10 @@ def render_dashboard(theme: str) -> None:
     """Accueil : titre du programme et une carte identique par outil."""
     render_header(theme, compact=False)
     market_clock.render()
-    columns = st.container(key="dash_grid").columns(3, gap="medium")
-    for column, (name, icon, text, students_only) in zip(columns, DASHBOARD_CARDS):
+    grid = st.container(key="dash_grid")
+    # Quatre cartes identiques : 2 × 2 sur ordinateur et iPad, les unes sous les autres sur téléphone.
+    cells = [cell for _ in range(0, len(DASHBOARD_CARDS), 2) for cell in grid.columns(2, gap="medium")]
+    for column, (name, icon, text, students_only) in zip(cells, DASHBOARD_CARDS):
         with column, st.container(border=True, key=f"glass_dash_{icon}"):
             tag = "<span class='sg-dash-tag'>Réservé aux élèves</span>" if students_only else (
                 "<span class='sg-dash-tag open'>Accès libre</span>")
@@ -813,7 +826,8 @@ def render_nav() -> str:
         current = st.query_params.get("page", "ora")
         st.session_state["nav"] = next((n for n, p in NAV_PAGES.items() if p == current), NAV_GRADE)
     st.segmented_control(
-        "Rubrique", [NAV_GRADE, NAV_JOURNAL, NAV_ANALYSES], key="nav", on_change=_on_nav, label_visibility="collapsed"
+        "Rubrique", list(NAV_PAGES), key="nav", on_change=_on_nav, format_func=NAV_SHORT.get,
+        label_visibility="collapsed",
     )
     return st.session_state.get("nav") or NAV_GRADE
 
@@ -864,6 +878,11 @@ def render_page(theme: str) -> None:
         render_header(theme, compact=True)
         render_nav()
         privacy_page.render_privacy_page()
+        return
+    if st.query_params.get("page") == "bootcamp":
+        render_header(theme, compact=True)
+        render_nav()
+        bootcamp_page.render_bootcamp_page()
         return
     if st.query_params.get("page") == "analyses":
         render_header(theme, compact=True)
