@@ -82,6 +82,11 @@ def next_video(videos: list[Video], watched: set[str]) -> Video | None:
     return next((v for v in sort_videos(videos) if v.available and v.id not in watched), None)
 
 
+def certificate_ready(videos: list[Video], watched: set[str]) -> bool:
+    """Certificat débloqué quand toutes les vidéos du Bootcamp sont cochées « Vue »."""
+    return bool(videos) and all(v.id in watched for v in videos)
+
+
 def module_title(name: str) -> tuple[str, str]:
     """« Module 2 · Évaluer… » → (« Module 2 », « Évaluer… »)."""
     head, sep, tail = (name or "").partition("·")

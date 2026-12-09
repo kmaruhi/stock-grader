@@ -29,6 +29,8 @@ Cette page explique quelles données le site utilise et pourquoi.
 - **Bootcamp** : les vidéos sont hébergées sur YouTube (lecteur YouTube intégré au site). Les vidéos
   que tu coches « Vue » sont enregistrées avec la même empreinte anonyme de ton code personnel,
   rien d'autre.
+- **Certificat** : le nom que tu écris pour ton certificat sert uniquement à créer l'image à
+  télécharger. Il n'est enregistré nulle part.
 - **Mémoire de l'appareil** : deux cookies retiennent, sur ton téléphone ou ordinateur, une empreinte
   du code de la classe (pas le code lui-même) et ton code personnel, pour que tu n'aies rien à retaper. Ils servent uniquement
   à ça. Si tu effaces les données du navigateur, il te faudra ton code de secours.

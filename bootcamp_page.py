@@ -8,12 +8,23 @@ celui du journal), dans l'onglet « Bootcamp » de la feuille Google, sous un id
 from __future__ import annotations
 
 import html
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import streamlit as st
 
 import journal_page
 from stock_grader.analyses import database_id_from_link
-from stock_grader.bootcamp import BootcampClient, Video, by_module, module_title, next_video, watch_link
+from stock_grader import certificate
+from stock_grader.bootcamp import (
+    BootcampClient,
+    Video,
+    by_module,
+    certificate_ready,
+    module_title,
+    next_video,
+    watch_link,
+)
 from stock_grader.journal_store import JournalStore
 
 INTRO = (
@@ -58,6 +69,16 @@ CSS = """
 [class*="st-key-bc_grid_"] [data-testid="stColumn"] [data-testid="stLayoutWrapper"] {flex:1 1 auto;}
 [class*="st-key-glass_bc_"] {height:100%;}
 [class*="st-key-glass_bc_"] > div:last-child {margin-top:auto;}
+
+.bc-cert-lock {text-align:center; font-size:.82rem; font-weight:300; opacity:.75; margin:.4rem 0 0;}
+.bc-cert {text-align:center;}
+.bc-cert-eyebrow {font-size:.7rem; letter-spacing:.16em; text-transform:uppercase; color:var(--sg-accent); font-weight:500;}
+.bc-cert-title {font-family:'Cormorant Garamond',serif; font-size:1.6rem; font-weight:500; margin:.1rem 0 .3rem;}
+.bc-cert-text {font-size:.85rem; font-weight:300; opacity:.8; line-height:1.5; margin:0 auto .4rem !important;
+  max-width:30rem;}
+.st-key-glass_bc_cert [data-testid="stForm"] {background:transparent !important; border:none !important; padding:0 !important;
+  box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none;}
+.st-key-glass_bc_cert [data-testid="stImage"] img {border-radius:.4rem; box-shadow:0 6px 24px rgba(0,0,0,.12);}
 
 .bc-dialog-module {font-size:.7rem; letter-spacing:.16em; text-transform:uppercase; color:var(--sg-accent);}
 .bc-dialog-title {font-family:'Cormorant Garamond',serif; font-size:1.6rem; font-weight:500; margin:.1rem 0 .6rem;}
@@ -116,6 +137,54 @@ def show_video(video: Video, number: int, store: JournalStore, owner: str) -> No
         st.rerun()
 
 
+CERT_ZONE = ZoneInfo("Pacific/Tahiti")
+
+
+@st.cache_data(max_entries=20, show_spinner=False)
+def _certificate_files(name: str, day: str, videos: int, modules: int) -> tuple[bytes, bytes]:
+    image = certificate.render(name, datetime.fromisoformat(day).date(), videos, modules)
+    return certificate.png_bytes(image), certificate.pdf_bytes(image)
+
+
+def render_certificate(videos: list[Video]) -> None:
+    """Certificat débloqué : l'élève écrit son nom (jamais enregistré) et télécharge l'image ou le PDF."""
+    with st.container(border=True, key="glass_bc_cert"):
+        st.markdown(
+            "<div class='bc-cert'><div class='bc-cert-eyebrow'>🎓 Bootcamp terminé</div>"
+            "<div class='bc-cert-title'>Ton certificat est prêt</div>"
+            "<p class='bc-cert-text'>Bravo, tu as vu toutes les vidéos ! Écris ton nom tel qu'il doit "
+            "apparaître sur ton certificat. Il n'est enregistré nulle part : il sert seulement à créer "
+            "ton certificat.</p></div>",
+            unsafe_allow_html=True,
+        )
+        with st.form("bc_cert_form", border=False):
+            name = st.text_input(
+                "Ton prénom et ton nom", max_chars=certificate.MAX_NAME, placeholder="Ex. : Hinano Teriitehau"
+            )
+            made = st.form_submit_button("Créer mon certificat", type="primary", width="stretch")
+        if made:
+            try:
+                st.session_state["bc_cert_name"] = certificate.clean_name(name)
+            except certificate.CertificateError as error:
+                st.session_state.pop("bc_cert_name", None)
+                st.error(str(error))
+        name = st.session_state.get("bc_cert_name")
+        if not name:
+            return
+        day = datetime.now(CERT_ZONE).date().isoformat()
+        png, pdf = _certificate_files(name, day, len(videos), len(by_module(videos)))
+        st.image(png, width="stretch")
+        left, right = st.columns(2, gap="small")
+        left.download_button(
+            "⬇ Image (PNG)", png, file_name=certificate.file_name(name, "png"), mime="image/png",
+            key="bc_cert_png", width="stretch",
+        )
+        right.download_button(
+            "⬇ PDF à imprimer", pdf, file_name=certificate.file_name(name, "pdf"), mime="application/pdf",
+            key="bc_cert_pdf", width="stretch",
+        )
+
+
 def card_html(video: Video, number: int, seen: bool) -> str:
     chip = (
         "<span class='bc-chip done'>✓ Vue</span>" if seen
@@ -164,8 +233,15 @@ def render_bootcamp_page() -> None:
         verb = "Commencer" if seen_count == 0 else "Continuer"
         if st.button(f"▶ {verb} : {upcoming.title}", key="bc_next", type="primary", width="stretch"):
             show_video(upcoming, numbers[upcoming.id], store, owner)
-    elif seen_count == len(videos):
-        st.success("Bravo, tu as vu toutes les vidéos du Bootcamp ! 🎉")
+    if certificate_ready(videos, watched):
+        render_certificate(videos)
+    else:
+        left = len(videos) - seen_count
+        st.markdown(
+            f"<p class='bc-cert-lock'>🎓 Ton certificat se débloque quand tu as vu toutes les vidéos "
+            f"(encore {left}).</p>",
+            unsafe_allow_html=True,
+        )
 
     for index, (module, items) in enumerate(by_module(videos)):
         head, name = module_title(module)

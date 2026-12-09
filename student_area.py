@@ -16,7 +16,7 @@ import analyses_page
 import bootcamp_page
 import journal_page
 from stock_grader.analyses import is_new
-from stock_grader.bootcamp import next_video
+from stock_grader.bootcamp import certificate_ready, next_video
 from stock_grader.journal import JournalError, positions
 
 TAB_HOME, TAB_BOOTCAMP, TAB_ANALYSES, TAB_JOURNAL = "Accueil", "Bootcamp", "Analyses", "Journal"
@@ -121,7 +121,10 @@ def _bootcamp_summary(store, owner) -> tuple[str, str, int | None]:
         watched = set()
     seen = sum(v.id in watched for v in videos)
     upcoming = next_video(videos, watched)
-    sub = f"Prochaine vidéo : {upcoming.title}" if upcoming else "Bravo, tout le Bootcamp est vu !"
+    if certificate_ready(videos, watched):
+        sub = "🎓 Bravo ! Ton certificat t'attend."
+    else:
+        sub = f"Prochaine vidéo : {upcoming.title}" if upcoming else "De nouvelles vidéos arrivent bientôt."
     return f"{seen} / {len(videos)} vues", sub, round(100 * seen / len(videos))
 
 
@@ -159,7 +162,9 @@ def render_home(store) -> None:
     )
     stat, sub, bar = _bootcamp_summary(store, owner)
     cards = [
-        ("bootcamp", "Bootcamp", stat, sub, "Ouvrir" if bar is None else "Continuer" if bar else "Commencer",
+        ("bootcamp", "Bootcamp", stat, sub,
+         "Ouvrir" if bar is None else "Mon certificat" if bar == 100 and sub.startswith("🎓") else
+         "Continuer" if bar else "Commencer",
          "bootcamp", bar),
         ("analyses", "Les analyses de Lani", *_analyses_summary(), "Voir les analyses", "analyses", None),
         ("journal", "Mon journal", *_journal_summary(store, owner), "Ouvrir mon journal", "journal", None),
