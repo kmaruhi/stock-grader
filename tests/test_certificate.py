@@ -43,7 +43,7 @@ def test_certificate_files_are_a4_landscape_png_and_pdf():
 def test_locked_then_unlocked_certificate_on_the_bootcamp_page(student):  # noqa: F811
     at = open_bootcamp(VIDEOS)
     md = "\n".join(m.value for m in at.markdown)
-    assert "se débloque quand tu as vu toutes les vidéos (encore 2)" in md
+    assert "se débloque quand tu as vu toutes les vidéos (encore 2 vidéos)" in md
     assert not any(t.label == "Ton prénom et ton nom" for t in at.text_input)
 
     owner = at.session_state["journal_owner"]

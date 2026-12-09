@@ -121,7 +121,11 @@ def _bootcamp_summary(store, owner) -> tuple[str, str, int | None]:
         watched = set()
     seen = sum(v.id in watched for v in videos)
     upcoming = next_video(videos, watched)
-    if certificate_ready(videos, watched):
+    try:
+        quizzes = bootcamp_page.load_quiz()
+    except Exception:
+        quizzes = None
+    if quizzes is not None and certificate_ready(videos, watched, quizzes):
         sub = "🎓 Bravo ! Ton certificat t'attend."
     else:
         sub = f"Prochaine vidéo : {upcoming.title}" if upcoming else "De nouvelles vidéos arrivent bientôt."
