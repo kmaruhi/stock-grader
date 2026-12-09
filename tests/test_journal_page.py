@@ -154,11 +154,16 @@ def test_selling_more_than_held_is_refused(store):
 
 def test_nav_switches_between_grading_and_journal(store):
     at = open_journal()
-    assert at.segmented_control[0].value == "Mon journal"
+    enter_class_code(at)
+    # En haut : ORA SCORE / Espace élèves ; dans l'espace : Accueil, Bootcamp, Analyses, Journal.
+    assert at.segmented_control[0].value == "Espace élèves" and at.segmented_control[1].value == "Journal"
     at.segmented_control[0].set_value("ORA SCORE").run()
     assert not at.exception and at.query_params["page"] in ("ora", ["ora"])
     assert at.text_input[0].label == "Société ou symbole"
-    at.segmented_control[0].set_value("Mon journal").run()
+    at.segmented_control[0].set_value("Espace élèves").run()
+    assert at.query_params["page"] in ("eleves", ["eleves"])
+    assert "Bienvenue dans ton espace" in text(at)  # accueil de l'espace élèves (code déjà donné)
+    at.segmented_control[1].set_value("Journal").run()
     assert at.subheader[0].value == "Mon journal d'investissement"
 
 

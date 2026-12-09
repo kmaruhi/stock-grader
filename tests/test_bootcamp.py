@@ -114,13 +114,14 @@ def open_bootcamp(videos, code=CLASS_CODE):
 
 def test_bootcamp_requires_the_class_code(student):
     at = open_bootcamp(VIDEOS, code=None)
-    assert at.subheader[0].value == "Bootcamp"
+    assert any(t.label == "Code de la classe" for t in at.text_input)
     assert not any("vidéos vues" in m.value for m in at.markdown)
 
 
 def test_student_sees_modules_progress_and_watched_videos(student):
     at = open_bootcamp(VIDEOS)
     assert not at.exception
+    assert at.subheader[0].value == "Bootcamp" and at.segmented_control[1].value == "Bootcamp"
     md = "\n".join(m.value for m in at.markdown)
     assert "<b>0</b> / 3 vidéos vues" in md
     assert "<span class='bc-eyebrow'>Module 1</span><span class='bc-mname'>Les fondations</span>" in md
@@ -138,3 +139,26 @@ def test_student_sees_modules_progress_and_watched_videos(student):
 def test_bootcamp_not_shared_yet(student):
     at = open_bootcamp(None)
     assert "arrivent bientôt" in at.info[0].value
+
+
+def test_student_area_home_summarises_bootcamp_analyses_and_journal(student, monkeypatch):
+    import analyses_page
+
+    monkeypatch.setattr(analyses_page, "load_analyses", lambda: [])
+    bootcamp_page.load_videos = lambda: VIDEOS
+    at = AppTest.from_file(APP, default_timeout=30)
+    at.query_params["page"] = "eleves"
+    at.run()
+    next(t for t in at.text_input if t.label == "Code de la classe").input(CLASS_CODE)
+    next(b for b in at.button if b.label == "Entrer").click().run()
+    assert not at.exception
+    assert at.segmented_control[1].options == ["Accueil", "Bootcamp", "Analyses", "Journal"]
+    md = "\n".join(m.value for m in at.markdown)
+    assert "Bienvenue dans ton espace" in md
+    assert "0 / 3 vues" in md and "Prochaine vidéo : Vidéo 1" in md
+    assert "Ajoute ta première opération" in md
+    # « Voir les analyses » → onglet Analyses de l'espace élèves, sans redemander le code.
+    next(b for b in at.button if b.label == "Voir les analyses").click().run()
+    assert at.query_params["page"] in ("analyses", ["analyses"])
+    assert at.segmented_control[1].value == "Analyses"
+    assert not any(t.label == "Code de la classe" for t in at.text_input)
