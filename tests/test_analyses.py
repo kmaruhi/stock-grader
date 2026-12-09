@@ -137,7 +137,7 @@ def open_analyses(code, analyses):
 
 def test_analyses_require_the_class_code(student):
     at = open_analyses(None, [analysis_from_page(p) for p in api_pages()])
-    assert at.subheader[0].value == "Les analyses de Lani"
+    assert "Ton espace élève réunit" in "\n".join(m.value for m in at.markdown)  # un seul code pour tout l'espace
     assert any(t.label == "Code de la classe" for t in at.text_input)
     assert "an-tick" not in "\n".join(m.value for m in at.markdown)
 
